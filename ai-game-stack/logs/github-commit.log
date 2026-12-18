@@ -1,0 +1,30 @@
+[main 17fe113] feat: add AI game development stack
+ 29 files changed, 848 insertions(+)
+ create mode 100644 ai-game-stack/DEPLOYMENT_REPORT.md
+ create mode 100644 ai-game-stack/README.md
+ create mode 100644 ai-game-stack/SOURCES.md
+ create mode 100644 ai-game-stack/config/codex-mcp.toml
+ create mode 100644 ai-game-stack/logs/artifact-sha256.txt
+ create mode 100644 ai-game-stack/logs/artifacts/sculta_part.glb
+ create mode 100644 ai-game-stack/logs/artifacts/sculta_part.png
+ create mode 100644 ai-game-stack/logs/artifacts/sculta_part.svg
+ create mode 100644 ai-game-stack/logs/bgate-health.json
+ create mode 100644 ai-game-stack/logs/blender-process.log
+ create mode 100644 ai-game-stack/logs/buildersgate-mcp-after-change.json
+ create mode 100644 ai-game-stack/logs/buildersgate-mcp-live.json
+ create mode 100644 ai-game-stack/logs/godot-run-after-change.log
+ create mode 100644 ai-game-stack/logs/godot-run-clean.log
+ create mode 100644 ai-game-stack/logs/sculta-cli-smoke.log
+ create mode 100644 ai-game-stack/projects/stack-smoke-test/.claude/settings.json
+ create mode 100644 ai-game-stack/projects/stack-smoke-test/.gitignore
+ create mode 100644 ai-game-stack/projects/stack-smoke-test/CLAUDE.md
+ create mode 100644 ai-game-stack/projects/stack-smoke-test/assets/processed_part.glb
+ create mode 100644 ai-game-stack/projects/stack-smoke-test/assets/processed_part.glb.import
+ create mode 100644 ai-game-stack/projects/stack-smoke-test/assets/sculta_part.glb
+ create mode 100644 ai-game-stack/projects/stack-smoke-test/assets/sculta_part.glb.import
+ create mode 100644 ai-game-stack/projects/stack-smoke-test/main.gd
+ create mode 100644 ai-game-stack/projects/stack-smoke-test/main.tscn
+ create mode 100644 ai-game-stack/projects/stack-smoke-test/project.godot
+ create mode 100644 ai-game-stack/tools/mcp_probe.py
+ create mode 100644 ai-game-stack/tools/process_asset.py
+ create mode 100644 ai-game-stack/tools/sculta_mcp_probe.mjs

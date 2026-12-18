@@ -1,0 +1,119 @@
+ok    python               3.12.14 (CPython)  [/workspace/ai-game-stack/venv-bgate/bin/python]
+MISS  art_key              no art-generation key set, put one of OPENAI_API_KEY, KREA_API_KEY, KIE_API_KEY, RETRO_DIFFUSION_API_KEY, STABILITY_API_KEY, TRIPO_API_KEY, MESHY_API_KEY or RODIN_API_KEY in the project's .env (it is loaded from the project root) or the environment; local generation still works without any of them
+MISS  local_runtimes       no local generator is ready (3 not set up; 2 set up, not running) — hosted providers are unaffected
+MISS  agent_cli            Codex CLI not registered — its own sessions have no Builders Gate tools — run `bgate connect` or fix it in Settings → Agent CLIs
+ok    ffmpeg               7.1.5-0+deb13u1  [/usr/bin/ffmpeg]
+ok    ffprobe              7.1.5-0+deb13u1  [/usr/bin/ffprobe]
+ok    blender              Blender 4.3.2  [/usr/bin/blender]
+ok    godot                4.7.2.stable.official.ed1daf0bf  [/usr/local/bin/godot]
+MISS  godot_web_templates  no web export templates for Godot 4.7.2.stable.official.ed1daf0bf. Install them from the editor (Editor > Manage Export Templates > Download and Install), or drop the .tpz contents into one of: /home/agent/.local/share/godot/export_templates, /home/agent/.local/share/Godot/export_templates
+ok    node                 24.22.3  [/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node]
+MISS  playwright           the playwright package is not installed, `pip install builders-gate[web]`.
+MISS  unity                Unity editor not found. Install one through the Unity Hub, or set BGATE_UNITY to the editor executable (Editor/Unity.exe under the Hub's install root).
+MISS  whisper              faster-whisper not installed for this interpreter — pip install faster-whisper, or set BGATE_WHISPER_PYTHON
+MISS  imageto3d            nvidia-smi not found — no NVIDIA driver on this machine, so local generation is not available. Everything else in Builders Gate is unaffected. Optional: only local image-to-3D is affected.
+MISS  local_image          BGATE_COMFY_T2I_WORKFLOW (text-to-image workflow, API format)
+MISS  aseprite             Aseprite not found. Install it, put it on PATH, or set BGATE_ASEPRITE to the executable path.
+MISS  anim_library         0 of 1 packs
+
+11 unavailable: art_key, local_runtimes, agent_cli, godot_web_templates, playwright, unity, whisper, imageto3d, local_image, aseprite, anim_library
+core loop needs python + godot: both present. blender (3D), ffmpeg/ffprobe (video), whisper (voice) and an art key (image generation) are optional, a red row there is not a blocker.
+
+effective settings  (env > stored > default)
+  Dispatch
+    autopilot.on                     on
+    autopilot.scope                  board
+    autopilot.stage_advance          off
+    dispatch.mode                    structured
+    dispatch.allow_dirty             off
+    proof.auto_capture               on
+    dispatch.auto_commit             on
+    dispatch.isolation               off
+    dispatch.max_concurrent          4  <- stored
+    dispatch.max_per_seat            {'art': 2}
+    dispatch.default_max_paid_calls  30
+    dispatch.model                   sonnet
+    dispatch.model_art               opus
+    dispatch.runner                  claude
+    dispatch.codex_model             (empty)
+    dispatch.split_after_runs        2
+    dispatch.max_attempts            3
+    dispatch.max_turns               800
+  Gates
+    enforcement.profile              standard
+    greenlight.generation_hold       on
+    gate.mode                        agent
+    qa.require_evidence              on
+    qa.max_rounds                    3
+    qa.gated_seats                   art, gameplay, level, audio, narrative, tech, cinematic
+    qa.gate                          milestones
+    board.brief_chars                900
+    board.brief_lanes                2
+    signoff.hours                    8
+  Art
+    art.style_source                 refs
+    art.style_dataset                pins
+    art.lora_strength                0.85
+    art.runner                       claude
+    art.image_backend                bgate
+    art.codex_windows_sandbox        elevated
+    art.mesh_route                   smart
+    art.auto_approve                 off
+  Generators
+    art.provider                     auto
+    art.model                        (empty)
+    cinematic.model                  (empty)
+    music.model                      (empty)
+    voice.model                      (empty)
+    text.model                       (empty)
+  Modules
+    modules.disabled                 (none)
+  Follow-up
+    followup.director_debrief        off
+    followup.max_per_hour            4
+    followup.max_age_min             30
+    followup.auto_reopen_failures    on
+    followup.max_auto_retries        1
+    followup.escalate_failures       on
+    followup.escalation_to_session   on
+  Notifications
+    notify.in_app                    on
+    notify.kinds                     item.done, item.failed, item.review, chain.stalled, director.question, dispatch.blocked
+    notify.webhook                   (empty)
+    notify.stall_hours               0.5
+    notify.question_stale_h          12.0
+    notify.quiet_hours               (empty)
+  Limits
+    limits.max_runtime_s             9800  <- stored
+  Console
+    console.poll_live_ms             3000
+    console.poll_idle_ms             12000
+    graph.phase_cap                  6
+    console.runner                   claude
+    console.model                    opus
+  Dispatch
+    dispatch.codex_auto_approve      off
+    dispatch.allow_egress            off
+  Console
+    brainstorm.runner                claude
+    brainstorm.model                 sonnet
+  Privacy
+    privacy.streamer                 off
+  Community
+    chat.capture                     all
+    chat.playtest_notes              on
+  Dispatch
+    dispatch.runner_narrative        (empty)
+    dispatch.model_narrative         (empty)
+    dispatch.runner_gameplay         (empty)
+    dispatch.model_gameplay          (empty)
+    dispatch.runner_level            (empty)
+    dispatch.model_level             (empty)
+    dispatch.runner_tech             (empty)
+    dispatch.model_tech              (empty)
+    dispatch.runner_audio            (empty)
+    dispatch.model_audio             (empty)
+    dispatch.runner_cinematic        (empty)
+    dispatch.model_cinematic         (empty)
+    dispatch.runner_qa               (empty)
+    dispatch.model_qa                (empty)

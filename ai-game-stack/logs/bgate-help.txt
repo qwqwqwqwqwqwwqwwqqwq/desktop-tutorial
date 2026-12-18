@@ -1,0 +1,78 @@
+bgate, the console entrypoint.
+
+    bgate init NAME [--kind 2d|3d] [--engine godot|web|unity] [--dir DIR] [--pitch TEXT] [--without floor,music,...]
+                    [--brief FILE] [--ref IMAGE ...] [--force] [--replace]
+                                create a project + a runnable game, and print where
+    bgate adopt [DIR] [--name N] [--pitch TEXT] [--kind 2d|3d|2d+3d] [--json] [--without floor,music,...]
+                [--brief FILE] [--ref IMAGE ...]
+                                point Builders Gate at a game you ALREADY have.
+                                Never scaffolds, never overwrites. (default: .)
+    bgate oneshot NAME --brief FILE [--kind 2d|3d] [--engine godot|web] [--dir DIR]
+                  [--port N] [--concurrency N] [--auto-advance]
+                                a brief becomes a RUNNING board: init + git, hook,
+                                settings, one non-interactive director turn (thesis,
+                                bible, risks, every domain plan, slice), the slice
+                                promoted, `bgate serve` started. --auto-advance moves
+                                the stage on evidence. `bgate oneshot --help` for the steps.
+    bgate use [DIR|NAME]        make a project the active one for later commands
+    bgate projects [--json]     list known projects and which one is active
+    bgate serve [--port 7788]   run the dashboard in your browser
+    bgate app [--port N]        run the dashboard in a native desktop window
+                                (needs: pip install "builders-gate[desktop]")
+    bgate app --remote          the window, plus phone access over Tailscale
+    bgate publish [--out DIR]   build the arcade: every game, as a static site
+    bgate connect [CLIENT...] [--all] [--check] [--show] [--remove] [--json]
+                                wire your coding agent to the Builders Gate MCP
+                                server, pinned to THIS interpreter. With no
+                                argument it writes nothing and reports every
+                                client it knows: claude, codex, gemini, vscode,
+                                cursor, windsurf, opencode.
+                                --show prints the config block for clients that
+                                have no `mcp add` of their own, and for any MCP
+                                client not on that list.
+    bgate doctor [DIR] [--json] check every external dependency in one pass
+    bgate key [--json]          show every provider key and which layer supplies it
+    bgate key set PROVIDER [--global]
+                                store a key. Prompted, never taken as an argument.
+                                --global writes ~/.bgate/.env, which every project
+                                on this machine inherits and which works with no
+                                project at all; without it, this project only.
+    bgate key clear PROVIDER [--global]
+                                forget a key from that store
+    bgate panic [DIR] [--json]  EMERGENCY STOP: kill every agent on a project,
+                                reap orphans, and turn auto-deploy off.
+                                Works even when the dashboard is gone or wedged.
+    bgate kit [list | install NAME [--version V] [--force] [--no-bind] | remove NAME [--force]
+               | extract NAME VERSION FILE... --summary S [--confirm] | update NAME [--version V]]
+               [--project DIR]
+                                reusable systems (controllers, inventory, health)
+                                copied into the active game, never overwriting;
+                                with a studio set, your own versioned modules too
+    bgate library [list | search TEXT | publish PATH... [--tags a,b] [--collection C]
+                   | import ID... [--dest DIR] | forget ID | migrate] [--project DIR]
+                                the shared asset library (the studio's shared/assets,
+                                else ~/.bgate/library): what one game made, another
+                                can take. migrate copies ~/.bgate/library into the studio
+    bgate studio [status | init DIR | adopt DIR [--move]] [--json]
+                                one folder for every game and what they share;
+                                once set, `bgate init` puts new games in it
+    bgate hook-install [DIR]    wire lane/lock enforcement into a game project
+    bgate hook-uninstall [DIR]  remove it again, leaving your other hooks alone
+    bgate un-adopt [DIR] --yes  delete this project's .bgate store; game untouched
+    bgate hook-status [DIR]     prove the hook is installed AND biting
+    bgate wait [DIR]            block until the board needs you / is clear (--until, --items, --timeout, --json)
+    bgate hook                  (internal) the PreToolUse hook itself
+
+publish options:
+    --out DIR           where to write the site        (default: ./arcade)
+    --project P         publish only this project (repeatable; name or path)
+    --rebuild MODE      stale | always | never         (default: stale)
+    --host NAME         cloudflare | netlify | github | itch | none
+                        whose per-file upload limit to respect, and whether to
+                        pre-compress the files that break it (default: cloudflare)
+    --config FILE       site settings                  (default: ./arcade.json)
+    --dry-run           list what would ship, write nothing
+    --force             publish into a non-empty directory we did not create
+    --serve [PORT]      preview the built site locally (default port 8000)
+    --json              machine-readable report
+

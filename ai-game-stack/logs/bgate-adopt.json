@@ -1,0 +1,17 @@
+Traceback (most recent call last):
+  File "/workspace/ai-game-stack/venv-bgate/bin/bgate", line 6, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/workspace/ai-game-stack/tools/BuildersGate/src/bgate_cli/main.py", line 1756, in main
+    return adopt_project(positional[0] if positional else "",
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/ai-game-stack/tools/BuildersGate/src/bgate_cli/main.py", line 599, in adopt_project
+    report = _adopt.adopt(target, name=name, pitch=pitch,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/ai-game-stack/tools/BuildersGate/src/bgate_core/store/adopt.py", line 690, in adopt
+    project.set_active(base)
+  File "/workspace/ai-game-stack/tools/BuildersGate/src/bgate_core/store/project.py", line 139, in set_active
+    path.parent.mkdir(parents=True, exist_ok=True)
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/pathlib.py", line 1311, in mkdir
+    os.mkdir(self, mode)
+OSError: [Errno 30] Read-only file system: '/home/agent/.bgate'

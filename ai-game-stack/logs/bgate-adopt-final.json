@@ -1,0 +1,127 @@
+{
+  "ok": true,
+  "path": "/workspace/ai-game-stack/projects/stack-smoke-test",
+  "adopted": true,
+  "already_adopted": true,
+  "project": {
+    "id": 1,
+    "name": "Stack Smoke Test",
+    "slug": "stack-smoke-test",
+    "pitch": "\u539f\u521b 3D \u673a\u68b0\u8bad\u7ec3\u573a\uff1a\u52a0\u8f7d Sculta \u8fde\u63a5\u677f\uff0c\u7ecf Blender \u52a0\u5de5\u540e\u5728 Godot \u4e2d\u65cb\u8f6c\u4ea4\u4e92\u3002",
+    "engine": "godot",
+    "dimension": "3d",
+    "created_at": "2026-12-18 13:35:05",
+    "updated_at": "2026-12-18 13:35:22",
+    "focus": ""
+  },
+  "detected": {
+    "path": "/workspace/ai-game-stack/projects/stack-smoke-test",
+    "exists": true,
+    "godot": true,
+    "godot_dir": "/workspace/ai-game-stack/projects/stack-smoke-test",
+    "engine": "godot",
+    "engine_dir": "/workspace/ai-game-stack/projects/stack-smoke-test",
+    "engine_label": "Godot",
+    "engine_supported": true,
+    "godot_name": "Stack Smoke Test",
+    "godot_version": "",
+    "main_scene": "res://main.tscn",
+    "dimension": "3d",
+    "dimension_evidence": {
+      "3d_nodes": 1,
+      "2d_nodes": 0,
+      "features": []
+    },
+    "scenes": 1,
+    "scripts": 1,
+    "shaders": 0,
+    "images": 0,
+    "audio": 0,
+    "models": 2,
+    "files": 10,
+    "bytes": 54107,
+    "top_dirs": [
+      "assets",
+      "export_templates",
+      "feature_profiles",
+      "script_templates",
+      "text_editor_themes"
+    ],
+    "biggest_scenes": [
+      "main.tscn"
+    ],
+    "has_git": true,
+    "already_adopted": true
+  },
+  "written": {
+    "gitignore": {
+      "path": "/workspace/ai-game-stack/projects/stack-smoke-test/.gitignore",
+      "action": "unchanged"
+    },
+    "claude_md": {
+      "path": "/workspace/ai-game-stack/projects/stack-smoke-test/CLAUDE.md",
+      "action": "unchanged"
+    }
+  },
+  "lanes": {
+    "changed": true,
+    "prefix": "",
+    "engine": "godot",
+    "lanes": {
+      "director": [
+        "design/**",
+        "docs/**"
+      ],
+      "narrative": [
+        "design/**",
+        "dialogue/**",
+        "content/**"
+      ],
+      "gameplay": [
+        "scripts/**",
+        "scenes/**"
+      ],
+      "level": [
+        "scenes/levels/**",
+        "levels/**",
+        "design/levels/**"
+      ],
+      "tech": [
+        "scripts/**",
+        "*.cfg",
+        "*.godot"
+      ],
+      "art": [
+        "assets/**",
+        "blender/**",
+        "art/**",
+        "scenes/props/**",
+        "scenes/characters/**",
+        "scenes/vehicles/**",
+        "scenes/kit/**",
+        "scenes/**/models/**",
+        "scenes/**/*_model.tscn",
+        "scenes/**/*_mesh.tscn"
+      ],
+      "audio": [
+        "assets/audio/**",
+        "audio/**"
+      ],
+      "cinematic": [
+        "assets/cinematics/**",
+        "cinematics/**",
+        "design/cinematics/**"
+      ],
+      "qa": [
+        "tests/**"
+      ]
+    },
+    "why": "lanes re-rooted at the project root, the default table assumes <root>/game, which this project does not use"
+  },
+  "next": [
+    "bgate doctor: check the toolchain (godot, blender, ...)",
+    "bgate hook-install ., make the lane rules bite (they are advisory until you do)",
+    "bgate serve, the dashboard, on this project",
+    "read CLAUDE.md, then fill in the bible with bible_add"
+  ]
+}

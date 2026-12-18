@@ -1,0 +1,15 @@
+project   /workspace/ai-game-stack/projects/stack-smoke-test
+seat      (none adopted) -> director, mode=collide
+installed yes  matcher=['Bash|Write|Edit|MultiEdit|NotebookEdit|Read|NotebookRead|Glob|Grep']
+
+Enforcement profile 'standard' (default; BGATE_ENFORCEMENT or enforcement.profile selects one of relaxed, standard, strict).
+director = collide (profile 'standard'): a seatless session is refused only a file another live run holds.
+lanes = warn (profile 'standard'): a seated worker's out-of-lane writes land and the human is told.
+aegis = block (profile 'standard'): a seated worker is refused anything outside its project.
+gate = agent (profile 'standard'): the QA seat verifies every deliverable before it counts.
+
+ok    Write out of lane: 0
+ok    Bash redirect out of lane: 0
+ok    Bash read-only: 0
+
+no seat adopted, so this session holds the DIRECTOR seat: path leases ARE taken and a file another live run is editing WILL be refused, but the director's lane is not enforced. BGATE_DIRECTOR_MODE=warn to hear about out-of-lane writes, =block to refuse them, =off for the old inert behaviour.

@@ -1,0 +1,20 @@
+{
+  "ok": true,
+  "scope": "project",
+  "settings": "/workspace/ai-game-stack/projects/stack-smoke-test/.claude/settings.json",
+  "installed": true,
+  "updated": false,
+  "events_installed": [
+    "PreToolUse",
+    "SessionStart"
+  ],
+  "events_updated": [],
+  "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|Read|NotebookRead|Glob|Grep",
+  "command": "python -m bgate_cli.hook",
+  "commands": {
+    "PreToolUse": "python -m bgate_cli.hook",
+    "SessionStart": "python -m bgate_cli.session"
+  },
+  "covers": "/workspace/ai-game-stack/projects/stack-smoke-test",
+  "note": "PreToolUse enforces lanes/locks (BGATE_DIRECTOR_MODE controls how hard for a seatless session); SessionStart preloads the board. `bgate hook-status` proves the first one is biting, `bgate session-start --print` shows what the second injects."
+}

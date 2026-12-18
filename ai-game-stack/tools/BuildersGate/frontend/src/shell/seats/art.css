@@ -1,0 +1,177 @@
+/* ART seat — rules the shared artaudio.css does not carry.
+ *
+ * SEPARATE FILE ON PURPOSE. artaudio.css is shared with the audio seat; every
+ * rule here is art-only (the frame strip's third state, the per-cell number
+ * table, the pin's provenance line, the lock row's lease column) and putting
+ * them there would make two seats edit one file.
+ */
+
+/* THE STRIP'S THIRD STATE. chroma.audit returns `flags` (hard failures) and
+ * `review` (advisory — "possible hole") as two separate lists, and the strip
+ * used to draw a green "clean" check over a cell that had review notes. A
+ * cell the audit hedged about is not a cell the audit passed. */
+.bga-cell .flag.review {
+  color: var(--warn);
+  background: transparent;
+  border: 1px solid var(--warn-line, var(--warn));
+}
+.bga-cell.reviewed { border-color: var(--warn-line, var(--warn)) }
+.bga-cell .flag .more { opacity: .75; margin-left: 3px }
+
+/* PER-CELL NUMBERS. /api/art/sheet audits every cell and returns dirty_alpha,
+ * white_fringe, soft_alpha and hollow for each one; the strip showed only the
+ * flag, so four measured numbers per frame were fetched and thrown away. This
+ * is the resolution the module exists for — one bad cell in six. */
+.bga-cells {
+  width: 100%;
+  border-collapse: collapse;
+  font: 400 11px var(--mono);
+  margin: 2px 0 10px;
+}
+.bga-cells th {
+  font: 500 10px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--text-3);
+  text-align: right;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.bga-cells th:first-child, .bga-cells td:first-child { text-align: left }
+.bga-cells td {
+  padding: 3px 8px;
+  text-align: right;
+  color: var(--text-2);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.bga-cells td.over { color: var(--warn); font-weight: 500 }
+.bga-cells td.none { color: var(--text-3) }
+.bga-cells caption {
+  caption-side: bottom;
+  text-align: left;
+  font: 400 10px var(--mono);
+  color: var(--text-3);
+  padding-top: 4px;
+}
+
+/* THE GATE TRAVELS WITH THE NUMBER. A bar with no threshold on it is a colour
+ * the reader has to trust; these print the constant they were judged against
+ * (chroma.py's BORDER_OPAQUE_MAX and friends) beside the value. */
+.bga-measure .gate {
+  font: 400 10px var(--mono);
+  color: var(--text-3);
+  min-width: 66px;
+  text-align: right;
+  padding-left: 6px;
+}
+.bga-measure .v.ungated { color: var(--text-3) }
+.bga-measure .track span.ungated { background: var(--text-3); opacity: .45 }
+
+/* A picker over the families the read already returned. */
+.bga-fam {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font: 400 11px var(--mono);
+  color: var(--text-3);
+}
+.bga-fam select {
+  font: 400 11px var(--mono);
+  color: var(--text-1, var(--text-2));
+  background: var(--bg-2, transparent);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 3px 6px;
+  max-width: 320px;
+}
+.bga-path {
+  font: 400 10px var(--mono);
+  color: var(--text-3);
+  word-break: break-all;
+  margin: 0 0 8px;
+}
+
+/* PIN PROVENANCE. Which pin, which revision, and whether the project has since
+ * re-pinned that name — a sheet conditioned on r1 while the project is on r3
+ * is not conditioned on the reference any more. */
+.bga-pin .prov {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-top: 6px;
+}
+.bga-pin .sub.warn { color: var(--warn) }
+
+/* LOCK ROWS carry a lease and a heartbeat. Path + seat alone cannot tell a live
+ * run from one that died holding the file. */
+.bga-lease {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font: 400 10px var(--mono);
+  color: var(--text-3);
+  padding: 0 6px 6px 26px;
+  margin-top: -4px;
+}
+.bga-lease .warn { color: var(--warn) }
+.bga-lease code {
+  font: inherit;
+  color: var(--text-2);
+  background: var(--bg-2, transparent);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+
+/* STYLE TAB. The run card keeps its state on screen for the length of a
+ * 15-minute job: running, done, or failed with the adapter's reason. */
+.bga-run {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; margin: 0 0 10px;
+  border: 1px solid var(--line); border-radius: 6px;
+}
+.bga-run .b { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 }
+.bga-run .b span { font: 400 11px var(--mono); color: var(--text-3) }
+.bga-run .b .err { color: var(--bad) }
+.bga-run.t-running { border-color: var(--c-art) }
+.bga-run.t-running .ti { color: var(--c-art); animation: bga-spin 1.2s linear infinite }
+.bga-run.t-done .ti { color: var(--good) }
+.bga-run.t-failed { border-color: var(--bad-line); background: var(--bad-soft) }
+.bga-run.t-failed .ti { color: var(--bad) }
+.bga-run .bar { width: 120px; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden }
+.bga-run .bar > span { display: block; height: 100%; background: var(--c-art) }
+@keyframes bga-spin { to { transform: rotate(360deg) } }
+
+.bga-train { display: flex; gap: 8px; margin: 0 0 8px }
+.bga-train input {
+  flex: 1; min-width: 0; padding: 5px 8px;
+  background: transparent; color: inherit; font: inherit;
+  border: 1px solid var(--line); border-radius: 4px;
+}
+.bga-warn { font: 400 11px var(--mono); color: var(--warn); margin: 2px 0 }
+
+.bga-anchors {
+  display: grid; gap: 8px; margin: 0 0 10px;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
+.bga-anchor {
+  display: flex; flex-direction: column; gap: 4px; padding: 0;
+  background: none; border: 1px solid var(--line); border-radius: 4px;
+  cursor: zoom-in; overflow: hidden; color: inherit;
+}
+.bga-anchor img, .bga-anchor .none { width: 100%; aspect-ratio: 1; object-fit: cover; display: block }
+.bga-anchor .cap {
+  font: 400 10px var(--mono); color: var(--text-3); padding: 0 4px 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.bga-styled {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 0; border-bottom: 1px solid var(--line);
+}
+.bga-styled .nm { display: flex; flex-direction: column; flex: 1; min-width: 0 }
+.bga-styled .nm span { font: 400 11px var(--mono); color: var(--text-3) }
+.bga-styled.on .nm b { color: var(--c-art) }

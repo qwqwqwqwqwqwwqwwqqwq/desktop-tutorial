@@ -1,0 +1,1863 @@
+/* The 4a shell — areas, subnav, screen, inspector.
+ *
+ * WHAT THIS REPLACES: one 64px rail carrying eleven flat destinations, a status
+ * bar, and a stage. Eleven peers is not a hierarchy; you had to already know
+ * where a thing lived. The prototype splits it in two — four AREAS on an icon
+ * rail, and the screens of the area you are in on a second column — so the rail
+ * answers "what kind of work" and the column answers "which screen", and both
+ * stay visible while you work. The inspector is the third change: what you
+ * selected pops out over the stage and follows every later click, instead of a
+ * modal you had to close before you could look at the next row.
+ *
+ * LAYOUT, TYPE AND DENSITY ARE THE PROTOTYPE'S, TO THE PIXEL. Colour is NOT:
+ * every surface below resolves to this project's existing tokens rather than
+ * the prototype's literal hexes, because the app has four grounds (dark, light,
+ * orbit, and the OS default) and fifteen views that already obey them. Pinning
+ * #0e0d0c into the chrome would have made the light ground a black frame around
+ * a white page. The two palettes differ by about two points of luminance on
+ * every surface anyway.
+ *
+ * Everything is namespaced .bg4-*, and this file is unlayered — it beats
+ * app.css by cascade origin, which is what a shell replacing a shell should do.
+ */
+
+/* BOTH of these have to disappear from layout, not one.
+   The island's container is a real <div> that mountIslands() rendered into, and
+   it is the element the body grid sees — unwrapping only `.bg4` inside it left
+   the rail, the nav, the header and the inspector stacked in a 56px column
+   while `.stage` sat correctly in column three. */
+[data-react="shell"], .bg4 {
+  display: contents;               /* the children ARE the body grid's cells */
+}
+.bg4-rail, .bg4-nav, .bg4-head, .bg4-insp {
+  font-family: var(--sans);
+}
+body:has(.bg4) {
+  display: grid;
+  /* THE MIDDLE TRACK IS `auto`, AND THE NAV'S OWN WIDTH IS WHAT MOVES.
+     The obvious version put the width in the track and transitioned
+     grid-template-columns; the track is resolved from a custom property, and a
+     transition whose endpoints come from a var does not restart when the var
+     changes — measured: the class flipped, --bg4-nav-w computed to 0px, and
+     the used track stayed at 176px. Transitioning a plain `width` on the
+     element itself has none of that ambiguity, and an `auto` track follows it
+     exactly. */
+  grid-template-columns: 56px auto minmax(0, 1fr);
+  grid-template-rows: 42px minmax(0, 1fr);
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ── column 1: the areas ──────────────────────────────────────────────────── */
+.bg4-rail {
+  grid-column: 1; grid-row: 1 / -1;
+  display: flex; flex-direction: column; align-items: center;
+  gap: 4px; padding: 12px 0;
+  background: var(--solid-2); border-right: 1px solid var(--line);
+}
+/* The mark is a button now. It keeps the mark's own colour and gains only the
+   affordances of one — a hit area, a hover, and a focus ring. */
+.bg4-mark {
+  display: grid; place-items: center; width: 36px; height: 36px;
+  border: 0; border-radius: 6px; background: transparent; cursor: pointer;
+  color: var(--brand-post, #8f7cff); margin-bottom: 14px; padding: 0;
+}
+.bg4-mark:hover { background: rgba(255, 255, 255, .05) }
+.bg4-area {
+  display: flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border: 0; border-radius: 5px;
+  background: transparent; color: var(--text-2); cursor: pointer;
+}
+.bg4-area:hover { color: var(--text) }
+.bg4-area[aria-current="true"] { background: var(--accent-soft); color: var(--accent) }
+/* A TINT ALONE IS NOT ENOUGH WHEN THE COLUMN IS SHUT. Open, the screen list
+   says where you are; collapsed, the rail is the only thing that can, and a
+   soft background at 6% is not a position indicator. The bar is anchored to the
+   rail's edge so the eye reads a run of four icons with one of them marked. */
+.bg4-area[aria-current="true"]::before {
+  content: ""; position: absolute; left: -10px; width: 2px; height: 18px;
+  border-radius: 0 2px 2px 0; background: var(--accent);
+}
+.bg4-area { position: relative }
+.bg4-railfoot {
+  margin-top: auto; display: flex; flex-direction: column; gap: 6px; align-items: center;
+}
+/* The connection light. Six pixels, always visible, and the only thing in the
+   chrome that reports the server rather than the project. */
+.bg4-dot {
+  width: 6px; height: 6px; border-radius: 50%; margin-bottom: 4px;
+  background: var(--text-3);
+}
+.bg4-dot.ok { background: var(--good, #4ec98f) }
+.bg4-dot.bad { background: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 22%, transparent) }
+/* The count in an area pop-out, matching the one in the open column. */
+/* The four grounds live in a pop-out off one button now — see Grounds(). */
+
+/* ── column 2: the screens of the current area ────────────────────────────── */
+.bg4-nav {
+  grid-column: 2; grid-row: 1 / -1;
+  width: 176px; flex: none;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 14px 10px; min-height: 0; overflow: hidden auto;
+  background: var(--solid-1); border-right: 1px solid var(--line);
+  transition: width var(--dur-slow, .24s) var(--ease, ease),
+              padding var(--dur-slow, .24s) var(--ease, ease);
+}
+.bg4.nav-closed .bg4-nav { width: 0 }
+@media (prefers-reduced-motion: reduce) {
+  .bg4-nav, .bg4-nav > *, .bg4-head { transition: none }
+}
+/* SMOOTH BOTH WAYS, and the content has to move with the track or the labels
+   reflow into a 40px column on the way out and read as a stutter. The whole
+   column fades and steps aside over the same duration the track takes. */
+.bg4-nav > * {
+  opacity: 1; transform: none;
+  transition: opacity var(--dur, .16s) var(--ease, ease),
+              transform var(--dur-slow, .24s) var(--ease, ease);
+}
+.bg4.nav-closed .bg4-nav {
+  padding-left: 0; padding-right: 0; border-right-width: 0;
+}
+.bg4.nav-closed .bg4-nav > * { opacity: 0; transform: translateX(-10px) }
+
+.bg4-navhead .bg4-eyebrow { padding: 0 0 0 8px; flex: 1 }
+
+.bg4-eyebrow {
+  font: 500 10px var(--mono);
+  letter-spacing: .18em; text-transform: uppercase; color: var(--text-3);
+  padding: 0 8px 10px;
+}
+/* A HAIRLINE UNDER THE SECTION, not a gap. Eleven flat items with nothing
+   between the label and the list read as one undifferentiated run; a rule the
+   width of the column is what makes "COMMAND" the heading OF something. */
+.bg4-navhead { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft, var(--line)) }
+.bg4-navhead .bg4-eyebrow { padding-bottom: 0 }
+.bg4-navitem {
+  display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
+  border: 0; border-radius: 4px; padding: 7px 8px; cursor: pointer;
+  font: 400 12px var(--sans);
+  background: transparent; color: var(--text-2);
+}
+.bg4-navitem:hover { background: rgba(255, 255, 255, .03); color: var(--text) }
+.bg4-navitem[aria-current="true"] { background: rgba(255, 255, 255, .05); color: var(--text) }
+.bg4-navitem i { font-size: 17px; line-height: 1; flex: none }
+.bg4-navitem .n {
+  margin-left: auto; font: 500 10px var(--mono); color: var(--text-3);
+}
+.bg4-navgroup { margin-top: 18px }
+.bg4-navfoot {
+  margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
+  font: 500 10px/1.6 var(--mono); color: var(--text-3);
+}
+.bg4-navfoot .ok { color: var(--good, #4ec98f) }
+.bg4-navfoot .bad { color: var(--bad) }
+
+/* ── the screen header ────────────────────────────────────────────────────── */
+.bg4-head {
+  grid-column: 3; grid-row: 1;
+  display: flex; align-items: center; gap: 10px; padding: 0 16px;
+  background: var(--solid-1); border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.bg4-title { font: 450 13px var(--sans); color: var(--text); white-space: nowrap }
+.bg4-note {
+  font: 500 10px var(--mono); color: var(--text-3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bg4-chips { margin-left: auto; display: flex; align-items: center; gap: 8px }
+.bg4-find {
+  display: inline-flex; align-items: center; gap: 7px; min-width: 154px;
+  padding: 5px 7px 5px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--solid-2); color: var(--text-2); cursor: pointer;
+  font: 500 11px var(--sans); text-align: left;
+}
+.bg4-find:hover { border-color: var(--line-strong); color: var(--text) }
+.bg4-find span { flex: 1 }
+.bg4-find kbd, .bg4-command-row kbd {
+  padding: 1px 5px; border: 1px solid var(--line); border-radius: 3px;
+  background: var(--solid-1); color: var(--text-3); font: 500 9px var(--mono);
+}
+.bg4-command { background: var(--solid-1) !important; border: 1px solid var(--line) }
+.bg4-command-head { background: var(--solid-1) !important }
+.bg4-command-results { display: flex; flex-direction: column; gap: 3px }
+.bg4-command-row {
+  width: 100%; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center; gap: 9px; padding: 9px 10px; border: 0; border-radius: 5px;
+  background: transparent; color: var(--text-2); cursor: pointer; text-align: left;
+}
+.bg4-command-row:hover, .bg4-command-row:focus-visible { background: var(--solid-2); color: var(--text) }
+.bg4-command-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+.bg4-command-row > i { color: var(--text-3) }
+.bg4-command-row span { min-width: 0 }
+.bg4-command-row b, .bg4-command-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.bg4-command-row b { font: 500 12px var(--sans) }
+.bg4-command-row small { margin-top: 2px; color: var(--text-3); font: 400 10px var(--mono) }
+.bg4-command-empty { padding: 28px 10px; color: var(--text-3); text-align: center; font-size: 12px }
+.bg4-asset-browser { display: flex; flex-direction: column; gap: 3px }
+.bg4-asset-browser button { display: grid; grid-template-columns: 24px minmax(0,1fr) auto; align-items: center; gap: 9px; width: 100%; padding: 9px 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text); text-align: left; cursor: pointer }
+.bg4-asset-browser button:hover,.bg4-asset-browser button:focus-visible { background: var(--solid-2) }
+.bg4-asset-browser button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+.bg4-asset-browser button>i { color: var(--text-3) }.bg4-asset-browser button span { min-width: 0 }
+.bg4-asset-browser b,.bg4-asset-browser small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.bg4-asset-browser b { font: 520 12px var(--sans) }.bg4-asset-browser small { margin-top: 2px; color: var(--text-3); font: 400 10px var(--mono) }.bg4-asset-browser .kind { color: var(--text-3); font: 500 9px var(--sans) }
+.bg4-ready-score { display: flex; align-items: baseline; gap: 9px }.bg4-ready-score strong { font: 560 24px var(--mono) }.bg4-ready-score span { color: var(--text-3); font-size: 11px }
+.bg4-ready-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 6px; overflow: hidden }
+.bg4-ready-list button { display: grid; grid-template-columns: 22px minmax(0,1fr) 16px; align-items: center; gap: 9px; padding: 10px 11px; border: 0; border-bottom: 1px solid var(--line); background: var(--solid-2); color: var(--text); text-align: left; cursor: pointer }
+.bg4-ready-list button:last-child { border-bottom: 0 }.bg4-ready-list button:hover { background: var(--solid-3) }.bg4-ready-list button.ok>i:first-child { color: var(--good) }.bg4-ready-list button.todo>i:first-child { color: var(--warn) }
+.bg4-ready-list b,.bg4-ready-list small { display: block }.bg4-ready-list b { font: 520 12px var(--sans) }.bg4-ready-list small { margin-top: 2px; color: var(--text-3); font: 400 10px var(--sans) }
+.bg4-state { display: grid; justify-items: center; gap: 7px; padding: 34px 20px; color: var(--text-3); text-align: center }.bg4-state b { color: var(--text); font-size: 13px }.bg4-state span { max-width: 48ch; font-size: 11px }.bg4-state.loading>i { animation: bg4-spin .9s linear infinite }
+@media (max-width: 760px) { .bg4-find { min-width: 0 } .bg4-find span, .bg4-find kbd { display: none } }
+/* The header is the other thing that moves when the nav closes — it starts at
+   the stage's left edge, so it travels with the track. Same duration, same
+   curve; two surfaces easing at different rates is what makes a collapse feel
+   loose. */
+.bg4-head { transition: padding var(--dur-slow, .24s) var(--ease, ease) }
+.bg4-history { display: flex; gap: 2px }
+.bg4-history button { display: grid; place-items: center; width: 25px; height: 25px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--text-2); cursor: pointer }
+.bg4-history button:hover:not(:disabled) { background: var(--solid-2); color: var(--text) }.bg4-history button:disabled { color: var(--text-dim); cursor: default }
+.bg4-breadcrumb { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; font-size: 12px }
+.bg4-breadcrumb span { color: var(--text-3) }.bg4-breadcrumb i { color: var(--text-dim); font-style: normal }.bg4-breadcrumb b { color: var(--text); font-weight: 550 }
+.bg4-readiness.needs { color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft) }.bg4-readiness.ready { color: var(--good); border-color: var(--good-line); background: var(--good-soft) }
+.bg4-readiness.loading i { animation: bg4-spin .9s linear infinite }@keyframes bg4-spin { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { .bg4-readiness.loading i,.bg4-state.loading>i { animation: none } }
+@media (max-width: 980px) { .bg4-note,.bg4-readiness { display: none } }
+.bg4-chip {
+  display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px;
+  border: 1px solid var(--line); border-radius: 9999px; background: transparent;
+  font: 500 10px var(--mono); white-space: nowrap; cursor: pointer;
+}
+.bg4-chip i { font-size: 14px; line-height: 1 }
+/* ── the running chip's list ──────────────────────────────────────────────── */
+.bg4-runtile {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 5px;
+}
+/* ONE LINE, ALWAYS. A three-line brief in a header pop-out turns a glance into
+   reading, and the inspector is one click away for the whole of it. */
+.bg4-runtitle {
+  display: block; font: 400 12px var(--sans);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bg4-runtitle b { font: 500 11px var(--mono); color: var(--text-3) }
+.bg4-runage { font: 500 10px var(--mono); color: var(--text-3) }
+
+/* WHY THE ELLIPSIS ABOVE WAS NOT HAPPENING. A menu item is a flex row -
+   icon, label, age - and a flex child's default `min-width: auto` refuses to
+   shrink below its own content. So a long brief did not truncate: it pushed
+   the label wider than the 320px dropdown and ran out past its right edge,
+   under the age and off the panel. `text-overflow` cannot fire on a box that
+   was never made narrow enough to overflow.
+   The label has to be allowed to be small; the age must not be squeezed to
+   make room for it, because a run's age is two characters that mean
+   something and the title is a sentence that is already being cut. */
+.bg4-runmenu .mantine-Menu-item { overflow: hidden }
+.bg4-runmenu .mantine-Menu-itemLabel { min-width: 0 }
+.bg4-runmenu .mantine-Menu-itemSection { flex: none }
+
+/* ── the stage, which is still every existing view ────────────────────────── */
+body:has(.bg4) .deck { display: contents }
+body:has(.bg4) .stage {
+  grid-column: 3; grid-row: 2;
+  min-width: 0; min-height: 0; display: flex; flex-direction: column;
+  border-right: 1px solid var(--line);
+}
+body:has(.bg4) .stage-body { flex: 1; min-height: 0; overflow-y: auto }
+body:has(.bg4) .statusbar { display: none }
+
+/* ── the inspector, as a pop-out ──────────────────────────────────────────
+   A COLUMN WAS THE FIRST DRAFT AND IT WAS WRONG for this app: 340px is a
+   third of the board's usable width on a laptop, permanently, whether or not
+   anything is selected — and most of the time nothing is. It pops out now, over
+   the stage, and takes its space back when you close it.
+
+   NO SCRIM AND NO FOCUS TRAP, deliberately. It is not a dialogue: the whole
+   point is to keep clicking rows on the floor and watch this follow. A modal
+   drawer would make inspecting six agents six open-read-close cycles. */
+.bg4-insp {
+  position: fixed; top: 42px; right: 0; bottom: 0; width: min(340px, 92vw);
+  z-index: var(--z-drawer, 60);
+  display: flex; flex-direction: column; min-height: 0;
+  background: var(--solid-1); border-left: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-4);
+  transform: translateX(100%);
+  transition: transform var(--dur-slow, .24s) var(--ease, ease);
+  visibility: hidden;
+}
+.bg4-insp.open { transform: none; visibility: visible }
+@media (prefers-reduced-motion: reduce) { .bg4-insp { transition: none } }
+.bg4-insp-x {
+  margin-left: auto; border: 0; background: transparent; cursor: pointer;
+  color: var(--text-3); font-size: 16px; line-height: 1; padding: 0 2px;
+}
+.bg4-insp-x:hover { color: var(--text) }
+.bg4-insp-head { padding: 14px 16px; border-bottom: 1px solid var(--line); flex: none }
+.bg4-insp-eyebrow {
+  font: 500 10px var(--mono); letter-spacing: .18em;
+  text-transform: uppercase; color: var(--text-3);
+}
+.bg4-insp-title { margin-top: 8px; font: 450 14px/1.35 var(--sans) }
+.bg4-meter { display: flex; align-items: baseline; gap: 6px; margin-top: 12px }
+.bg4-meter .big { font: 400 20px/1 var(--mono); color: var(--accent) }
+/* The unit, beside the number rather than implied by a bar next to it. */
+.bg4-meter .unit { font: 500 10px var(--mono); color: var(--text-3); flex: 1 }
+/* THE STATE, IN WORDS AND IN COLOUR. It replaced a bar that filled to 100%
+   while the run was going and emptied when it ended - the exact opposite of
+   what a full progress bar means anywhere else. A run whose length is not
+   knowable has no progress to draw, so this says which of the two states it
+   is in and stops claiming to measure something. */
+.bg4-meter .state {
+  font: 500 10px var(--mono); letter-spacing: .1em; text-transform: uppercase;
+  color: var(--text-3); white-space: nowrap;
+}
+.bg4-meter .state.live { color: var(--good) }
+/* THE FAILURE, AS A CONTROL. A forty-step run holds its one red step
+   wherever it happened, which on a rail this narrow is several screens away
+   from the header that knows it exists. */
+.bg4-jumpfail {
+  display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+  color: var(--bad); border-radius: 9999px; padding: 2px 8px;
+  font: 500 10px var(--mono); white-space: nowrap;
+}
+.bg4-jumpfail:hover { background: color-mix(in srgb, var(--bad) 22%, transparent) }
+.bg4-runhealth {
+  display: grid; gap: 1px; margin-top: 12px; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 5px; background: var(--line);
+}
+.bg4-runhealth-row {
+  min-width: 0; min-height: 28px; display: grid; grid-template-columns: 14px 55px minmax(0, 1fr) auto;
+  align-items: center; gap: 6px; padding: 5px 8px; border: 0; background: var(--solid-2);
+  color: var(--text-3); font: 500 9px var(--mono); text-align: left;
+}
+button.bg4-runhealth-row { width: 100%; cursor: pointer; }
+.bg4-runhealth-row b { min-width: 0; overflow: hidden; color: var(--text-2); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.bg4-runhealth-row time { color: var(--text-3); }
+.bg4-runhealth-row.danger { color: var(--bad); background: color-mix(in srgb, var(--bad) 8%, var(--solid-2)); }
+.bg4-runhealth-row.danger b { color: var(--bad); }
+.bg4-insp-body { padding: 14px 16px 6px; flex: 1; min-height: 0; overflow-y: auto }
+.bg4-insp-foot {
+  display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); flex: none;
+}
+.bg4-act {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 0; border-radius: 4px; cursor: pointer;
+  font: 500 11px var(--mono);
+  border: 1px solid var(--line); background: transparent; color: var(--text-2);
+}
+.bg4-act:hover { border-color: var(--line-strong); color: var(--text) }
+.bg4-act.primary {
+  border: 0; background: var(--accent); color: var(--accent-fg); font-weight: 500;
+}
+.bg4-act:disabled { opacity: .45; cursor: default }
+
+/* The panel for a seat with nothing on it: one sentence of context and a box.
+   It lives in the BODY rather than the foot because it is the whole content of
+   this panel, not an action on content above it. */
+.bg4-seatbox { display: flex; flex-direction: column; gap: 10px }
+.bg4-seatbox-note { margin: 0; font: 400 11px/1.45 var(--sans); color: var(--text-3) }
+.bg4-seatbox-in {
+  width: 100%; resize: vertical; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 4px;
+  background: var(--solid-2); color: var(--text);
+  font: 400 12px/1.45 var(--sans);
+}
+.bg4-seatbox-in:focus-visible { outline: none; border-color: var(--accent) }
+.bg4-seatbox .bg4-act { flex: none }
+
+/* the vertical stepper — phases, revisions, triage all share it */
+.bg4-step { display: grid; grid-template-columns: 22px 1fr; gap: 10px }
+.bg4-step .gut { display: flex; flex-direction: column; align-items: center }
+.bg4-step .dot {
+  display: flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; flex: none; border-radius: 50%; margin-top: 1px;
+  border: 1px solid var(--line-strong); color: var(--text-3);
+}
+.bg4-step.done .dot { border-color: var(--good, #4ec98f); color: var(--good, #4ec98f) }
+.bg4-step.now .dot {
+  border-color: var(--accent); color: var(--accent); background: var(--accent-soft);
+}
+.bg4-step .rail { flex: 1; width: 1px; background: var(--line); margin: 3px 0 }
+.bg4-step .body { padding-bottom: 12px; min-width: 0 }
+.bg4-step .lab { font: 400 12px var(--sans); color: var(--text-3) }
+.bg4-step.done .lab { color: var(--text-2) }
+.bg4-step.now .lab { color: var(--text) }
+.bg4-step .dur {
+  margin-left: auto; font: 500 10px var(--mono); color: var(--text-3);
+}
+.bg4-step .sub {
+  margin-top: 3px; font: 500 10px var(--mono); color: var(--text-3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ── the floor ────────────────────────────────────────────────────────────── */
+.bg4-floor { display: flex; flex-direction: column; height: 100%; min-height: 0 }
+.bg4-stream { flex: 1; min-height: 0; overflow-y: auto }
+.bg4-row {
+  width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line);
+  background: transparent; padding: 10px 16px; cursor: pointer; display: block;
+}
+.bg4-row:hover { background: rgba(255, 255, 255, .02) }
+.bg4-row[aria-selected="true"] { background: rgba(255, 255, 255, .035) }
+.bg4-row .line { display: flex; align-items: center; gap: 12px; min-width: 0 }
+.bg4-row .tile {
+  display: flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; flex: none; border-radius: 4px;
+}
+.bg4-row .tile i { font-size: 16px; line-height: 1 }
+.bg4-row .t {
+  font: 500 10px var(--mono); color: var(--text-3);
+  width: 40px; flex: none;
+}
+.bg4-row .txt {
+  flex: 1; min-width: 0; font: 400 12px var(--sans);
+  color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bg4-row.live .txt { color: var(--text) }
+.bg4-row .meta { flex: none; font: 500 10px var(--mono); color: var(--text-3) }
+.bg4-row.live .meta { color: var(--accent) }
+.bg4-row.warn .meta { color: var(--warn, #ffbb45) }
+.bg4-bar {
+  display: block; height: 2px; width: 220px; margin: 8px 0 0 38px;
+  background: var(--line); border-radius: 1px; overflow: hidden;
+}
+.bg4-bar span { display: block; height: 100%; background: var(--accent) }
+.bg4-dispatch {
+  display: flex; align-items: center; gap: 10px; flex: none;
+  padding: 10px 16px; border-top: 1px solid var(--line); background: var(--solid-1);
+}
+.bg4-dispatch input {
+  flex: 1; background: transparent; border: 0; outline: none; color: var(--text);
+  font: 400 12px var(--sans);
+}
+.bg4-send {
+  display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 4px;
+  background: var(--accent); color: var(--accent-fg); padding: 6px 14px;
+  font: 500 10px var(--mono); letter-spacing: .1em;
+  text-transform: uppercase; cursor: pointer;
+}
+.bg4-send:disabled { opacity: .5; cursor: default }
+
+/* ── the board ────────────────────────────────────────────────────────────── */
+.bg4-board { padding: 16px; overflow: auto; height: 100% }
+.bg4-lane { display: flex; gap: 20px; align-items: flex-start; margin-bottom: 20px }
+.bg4-lanecard {
+  flex: none; width: 190px; border-radius: 6px; background: var(--solid-2);
+  border: 1px solid var(--line-strong);
+}
+.bg4-lanecard .h {
+  display: flex; align-items: center; gap: 9px; padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.bg4-lanecard .h i { font-size: 17px; line-height: 1 }
+.bg4-lanecard .nm {
+  font: 500 10px var(--mono); letter-spacing: .18em;
+  text-transform: uppercase;
+}
+.bg4-lanecard .live {
+  margin-left: auto; font: 500 9px var(--mono); letter-spacing: .14em;
+  text-transform: uppercase; color: var(--text-3); border: 1px solid var(--line);
+  border-radius: 9999px; padding: 2px 8px;
+}
+.bg4-lanecard .load {
+  padding: 9px 12px; font: 500 10px var(--mono); color: var(--text-3);
+}
+.bg4-tasks { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 }
+.bg4-task {
+  width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--solid-2); padding: 10px 12px; cursor: pointer;
+}
+.bg4-task.live { border-color: color-mix(in srgb, var(--accent) 35%, transparent) }
+.bg4-task.warn { border-color: color-mix(in srgb, var(--warn, #ffbb45) 40%, transparent) }
+.bg4-task .line { display: flex; align-items: center; gap: 10px; min-width: 0 }
+.bg4-task .line i { font-size: 15px; line-height: 1; flex: none; color: var(--accent) }
+.bg4-task.warn .line i { color: var(--warn, #ffbb45) }
+.bg4-task .ttl {
+  flex: 1; min-width: 0; font: 400 12px var(--sans); color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bg4-task .badge {
+  flex: none; font: 500 10px var(--mono); letter-spacing: .12em;
+  text-transform: uppercase; padding: 3px 8px; border-radius: 9999px;
+  color: var(--accent); background: var(--accent-soft);
+}
+.bg4-task.warn .badge {
+  color: var(--warn, #ffbb45);
+  background: color-mix(in srgb, var(--warn, #ffbb45) 12%, transparent);
+}
+.bg4-task .note {
+  margin-top: 6px; font: 500 10px var(--mono); color: var(--text-3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bg4-task .bg4-bar { margin-left: 0 }
+
+/* A CARD THAT NEEDS A PERSON LOOKS DIFFERENT FROM ONE THAT IS JUST WAITING.
+   `waiting` is the board working and nobody should touch it; `blocked`, `held`
+   and `exhausted` each need somebody, and all three used to render exactly
+   like an ordinary queued row. The border is the tell, because a badge alone
+   is the thing people were already not reading. */
+.bg4-task .badge.needs {
+  color: var(--warn, #ffbb45);
+  background: color-mix(in srgb, var(--warn, #ffbb45) 14%, transparent);
+}
+.bg4-task .note.wait {
+  display: flex; align-items: center; gap: 6px;
+  white-space: normal; line-height: 1.45;
+}
+.bg4-task .note.wait i { flex: none; font-size: 12px }
+.bg4-task .note.wait.needs { color: var(--warn, #ffbb45) }
+
+/* ── the execution path ───────────────────────────────────────────────────
+   DEPENDENCY DIRECTION IS THE DOMINANT AXIS. The chain runs down the panel
+   with an arrow between each link, so the order is read off the arrows and
+   never off the ids — which is the whole point: #43 running after #45 is
+   correct, and a numeric reading of the same three rows says it is a bug.
+   The id is set small and dim on purpose; it identifies a row, it does not
+   order one. */
+.bg4-execpath {
+  margin: 0 0 14px; border: 1px solid var(--line); border-radius: 6px;
+  background: color-mix(in srgb, var(--solid-2) 72%, transparent);
+}
+.bg4-execpath > summary {
+  display: flex; align-items: center; gap: 8px; min-height: 36px;
+  padding: 8px 10px; cursor: pointer; list-style: none;
+  font: 500 10px var(--mono); color: var(--text-2);
+}
+.bg4-execpath > summary::-webkit-details-marker { display: none }
+.bg4-execpath > summary .count {
+  margin-left: auto; color: var(--text-3); font-size: 9px;
+}
+.bg4-execpath > summary > i {
+  flex: none; color: var(--text-3); transition: transform var(--dur-fast, .14s) ease;
+}
+.bg4-execpath[open] > summary {
+  border-bottom: 1px solid var(--line); color: var(--text);
+}
+.bg4-execpath[open] > summary > i { transform: rotate(180deg) }
+.bg4-execpath-content {
+  max-height: min(46vh, 440px); overflow-y: auto; padding: 9px;
+  scrollbar-gutter: stable;
+}
+.bg4-execwait {
+  display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 10px;
+  font: 500 11px var(--mono); line-height: 1.5;
+  color: var(--warn, #ffbb45);
+}
+.bg4-execwait i { flex: none; margin-top: 1px }
+.bg4-execchain { list-style: none; margin: 0; padding: 0 }
+.bg4-execchain li { display: flex; flex-direction: column; gap: 2px }
+.bg4-execchain .arrow {
+  font: 400 13px var(--sans); line-height: 1;
+  color: var(--text-3); padding-left: 13px; margin: 1px 0;
+}
+.bg4-execchain .node {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: var(--solid-2); padding: 7px 9px;
+}
+.bg4-execchain .node i { flex: none }
+.bg4-execchain .id {
+  flex: none; font: 500 10px var(--mono); color: var(--text-3);
+}
+.bg4-execchain .ttl {
+  flex: 1; min-width: 0; font: 400 11px var(--sans); color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bg4-execchain .st {
+  flex: none; font: 500 9px var(--mono); letter-spacing: .1em;
+  text-transform: uppercase;
+}
+/* THE ITEM YOU ARE LOOKING AT, and the one predecessor actually holding it.
+   With several parents, "which of these is blocking me right now" is the
+   question, and the other two are context. */
+.bg4-execchain li.self .node { border-color: color-mix(in srgb, var(--accent) 45%, transparent) }
+.bg4-execchain li.holds .node { border-color: color-mix(in srgb, var(--warn, #ffbb45) 55%, transparent) }
+.bg4-execchain .holdsnow {
+  flex: none; font: 500 9px var(--mono); letter-spacing: .08em;
+  text-transform: uppercase; color: var(--warn, #ffbb45);
+  background: color-mix(in srgb, var(--warn, #ffbb45) 14%, transparent);
+  padding: 2px 6px; border-radius: 9999px;
+}
+.bg4-execnote {
+  margin: 10px 0 0; font: 400 10px var(--mono); line-height: 1.6;
+  color: var(--text-3);
+}
+
+.bg4-empty {
+  padding: 28px 16px; font: 500 11px var(--mono); color: var(--text-3);
+}
+
+/* ── the director's console ───────────────────────────────────────────────
+   TWO COLUMNS THAT BOTH OWN THEIR HEIGHT. The classic cockpit was a fixed
+   two-row grid: a three-line conversation reserved the same 560px as a fifty-
+   line one, and the space under it was dead. Here the transcript scrolls, the
+   composer is pinned under it, and the side panel is its own scroller — so the
+   page is exactly as tall as the deck and never taller. */
+/* A FULL-HEIGHT DECK, WHICH THE STAGE DOES NOT GIVE AWAY BY DEFAULT.
+   .stage-body is a padded scroller and .deck-view is a block, so `height:100%`
+   on the console resolved against an auto-height parent and simply grew to fit
+   its content: measured at 3549px inside a 908px stage, which is the "extended
+   for no reason" the old cockpit was accused of and this rewrite inherited on
+   its first run. The chain has to be unbroken — scroller, view, island
+   container, console — and the stage padding has to go with it, or the last
+   72px lands in overflow. */
+/* ONE LIST, because every screen that owns its own scrolling needs the same
+   unbroken chain and each one that forgets it grows past the stage instead.
+   .stage-body is a padded scroller and .deck-view is a block, so `height:100%`
+   inside resolves against an auto-height parent and simply grows to content —
+   measured at 3549px inside a 908px stage the first time the console shipped.
+   The padding has to go with it or the last 72px lands in overflow.
+
+   A deck is on this list when it manages its own panes (a transcript that
+   scrolls under a pinned composer, a board beside a graph). A deck that is just
+   a long page — assets, playtests, world — is NOT, and should keep the stage's
+   padding and the stage's scrollbar. */
+body:has(.bg4) .stage-body:has(#view-agents.active),
+body:has(.bg4) .stage-body:has(#view-brainstorm.active),
+body:has(.bg4) .stage-body:has(#view-seats.active) { padding: 0; overflow: hidden }
+body:has(.bg4) #view-agents.active,
+body:has(.bg4) #view-brainstorm.active,
+body:has(.bg4) #view-seats.active { height: 100%; min-height: 0 }
+body:has(.bg4) :is(#view-agents, #view-brainstorm, #view-seats) > [data-react] {
+  height: 100%; min-height: 0;
+}
+
+/* IDLE IS ONE COLUMN, LIVE IS TWO — the same element, re-tracked. The board
+   only exists once there is work in it, so an idle console does not reserve
+   320px for an empty pane. */
+.bg4-console { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; min-height: 0 }
+.bg4-console.live { grid-template-columns: minmax(0, 1fr) 340px }
+.bg4-mobile-board,.bg4-mobile-close,.bg4-mobile-scrim { display: none }
+@media (max-width: 1180px) { .bg4-console.live { grid-template-columns: minmax(0, 1fr) } }
+.bg4-console-main { display: flex; flex-direction: column; min-width: 0; min-height: 0 }
+.bg4-transcript { flex: 1; min-height: 0; padding: 4px 4px 12px }
+.bg4-console-side {
+  border-left: 1px solid var(--line); min-height: 0; overflow-y: auto;
+  background: var(--solid-1);
+}
+@media (max-width: 1180px) { .bg4-console-side { display: none } }
+.bg4-sidecard { cursor: pointer; background: var(--solid-2) }
+.bg4-sidecard:hover { border-color: var(--line-strong) }
+.bg4-sidecard .dot { width: 6px; height: 6px; border-radius: 50%; flex: none }
+.bg4-rail-summary { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 8px 8px; border: 1px solid var(--line); border-radius: 5px; overflow: hidden }
+.bg4-rail-summary > div { padding: 8px; border-right: 1px solid var(--line); background: var(--solid-2) }
+.bg4-rail-summary > div:last-child { border-right: 0 }
+.bg4-rail-summary b, .bg4-rail-summary span { display: block }
+.bg4-rail-summary b { font: 550 14px var(--mono); color: var(--text) }
+.bg4-rail-summary span { margin-top: 2px; font: 450 9px var(--sans); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.bg4-attention-group { display: flex; flex-direction: column; gap: 7px; padding-bottom: 5px }
+.bg4-attention-group > p:first-child { padding: 2px; color: var(--text-2) }
+.bg4-failure-actions .mantine-Button-root { background: var(--solid-3); border-color: var(--line-strong); color: var(--text) }
+.bg4-failure-actions .mantine-Button-root:hover { background: var(--surface-4); border-color: var(--accent-line); color: var(--accent) }
+.bg4-failure-actions .bg4-escalated { background: var(--info-soft); border: 1px solid var(--info-line); color: var(--info) }
+
+.bg4-composer {
+    container-type: inline-size; flex: none; border-top: 1px solid var(--line);
+    padding: 8px 12px 10px; background: var(--solid-1);
+  }
+  .bg4-director-config { margin-bottom: 8px }
+  .bg4-director-config > summary {
+    display: flex; align-items: center; min-height: 28px; gap: 10px;
+    padding: 0 6px; border-radius: 5px; color: var(--text-3); cursor: pointer;
+    list-style: none; user-select: none;
+  }
+  .bg4-director-config > summary::-webkit-details-marker { display: none }
+  .bg4-director-config > summary:hover { background: var(--surface-2); color: var(--text-2) }
+  .bg4-director-config > summary:focus-visible {
+    outline: 1px solid var(--accent); outline-offset: 2px;
+  }
+  .bg4-config-label { display: inline-flex; align-items: center; gap: 6px; flex: none; font: 550 10px var(--sans) }
+  .bg4-config-summary {
+    display: flex; align-items: center; gap: 8px; min-width: 0;
+    font: 500 10px var(--mono); color: var(--text-2);
+  }
+  .bg4-config-summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .bg4-config-summary i { width: 2px; height: 2px; border-radius: 50%; background: var(--text-3); flex: none }
+  .bg4-config-summary span:last-child { color: var(--accent); text-transform: capitalize }
+  .bg4-config-chevron { margin-left: auto; flex: none; transition: transform var(--dur-fast, .14s) var(--ease, ease) }
+  .bg4-director-config[open] .bg4-config-chevron { transform: rotate(180deg) }
+  .bg4-director-strip {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 6px 10px; margin-top: 3px; border-top: 1px solid var(--line-soft);
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .bg4-director-pickers { flex: none }
+  .bg4-director-pickers .mantine-Select-root:first-child { width: 132px }
+  .bg4-director-pickers .mantine-Select-root:last-child { width: 168px }
+  .bg4-director-pickers .mantine-Input-input {
+    height: 26px; min-height: 26px; padding-left: 9px;
+    font: 500 10px var(--mono); letter-spacing: .03em;
+  }
+  .bg4-director-usage {
+    display: grid; grid-template-columns: repeat(3, minmax(86px, 1fr));
+    gap: 12px; flex: 1; max-width: 410px;
+  }
+  .bg4-usage.stale span, .bg4-usage.stale em { opacity: .55 }
+  .bg4-usage span {
+    display: flex; justify-content: space-between; gap: 6px; margin-bottom: 4px;
+    white-space: nowrap; font: 500 9px var(--mono); color: var(--text-3);
+  }
+  .bg4-usage span b {
+    color: var(--text-2); font: inherit; text-transform: uppercase;
+    letter-spacing: .1em;
+  }
+  .bg4-usage i {
+    display: block; height: 2px; border-radius: 2px; overflow: hidden;
+    background: color-mix(in srgb, var(--text-3) 18%, transparent);
+  }
+  .bg4-usage em {
+    display: block; height: 100%; border-radius: inherit; background: var(--accent);
+    transition: width .25s ease;
+  }
+  .bg4-usage-bridge {
+    display: flex; align-items: center; gap: 7px;
+    min-height: 25px; margin: -1px 0 8px; padding: 2px 3px 2px 8px;
+    border-left: 2px solid var(--line); color: var(--text-3);
+    font: 500 10px var(--sans);
+  }
+  .bg4-usage-bridge.on {
+    border-left-color: var(--good); color: var(--text-2);
+  }
+  .bg4-usage-bridge > span { flex: 1; min-width: 0 }
+  .bg4-usage-bridge .mantine-Button-root {
+    color: inherit; font: 600 9px var(--mono); letter-spacing: .03em;
+  }
+  .bg4-promptbox {
+    display: flex; align-items: flex-end; gap: 8px; min-height: 42px;
+    padding: 5px 6px 5px 12px; border: 1px solid var(--line-strong);
+    border-radius: 8px; background: var(--solid-2);
+    transition: border-color var(--dur-fast, .14s) var(--ease, ease), box-shadow var(--dur-fast, .14s) var(--ease, ease);
+  }
+  .bg4-promptbox:focus-within {
+    border-color: color-mix(in srgb, var(--accent) 58%, var(--line-strong));
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 9%, transparent);
+  }
+  .bg4-promptfield { flex: 1; min-width: 0; padding: 3px 0 }
+  .bg4-promptfield .mantine-Textarea-input { line-height: 1.45 }
+  .bg4-prompt-actions { display: flex; align-items: center; gap: 4px; flex: none }
+  .bg4-prompt-actions .mantine-Button-root:first-child { color: var(--text-3) }
+  @container (max-width: 720px) {
+    .bg4-director-strip { align-items: stretch; flex-direction: column }
+    .bg4-director-pickers { display: grid; grid-template-columns: 1fr 1.25fr 1fr; width: 100% }
+    .bg4-director-pickers .mantine-Select-root { width: auto !important; min-width: 0 }
+    .bg4-director-usage { max-width: none }
+  }
+  @container (max-width: 500px) {
+    .bg4-config-label > span { display: none }
+    .bg4-config-summary { gap: 5px }
+    .bg4-config-summary span:nth-of-type(2) { max-width: 14ch }
+    .bg4-director-pickers { grid-template-columns: 1fr }
+    .bg4-promptbox { display: grid; grid-template-columns: minmax(0, 1fr) auto }
+    .bg4-prompt-actions .mantine-Button-label { font-size: 0 }
+    .bg4-prompt-actions .mantine-Button-section { margin: 0 }
+    .bg4-prompt-actions .mantine-Button-root { width: 30px; padding-inline: 0 }
+  }
+
+.bg4-msg { padding: 8px 12px; border-radius: 6px; margin-bottom: 6px; max-width: 900px }
+.bg4-msg .who {
+  display: flex; align-items: center;
+  font: 500 10px var(--mono); letter-spacing: .16em;
+  text-transform: uppercase; color: var(--text-3); margin-bottom: 5px;
+}
+.bg4-msg .who .steps, .bg4-msg .who .cost { margin-left: 10px; letter-spacing: .08em }
+.bg4-msg .txt {
+  font: 400 12px/1.55 var(--sans); color: var(--text);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.bg4-msg.you { background: rgba(255, 255, 255, .04) }
+.bg4-msg.dir { border: 1px solid var(--line); background: var(--solid-2) }
+.bg4-msg.dir.live { border-color: color-mix(in srgb, var(--accent) 40%, transparent) }
+.bg4-msg.dir.bad { border-color: color-mix(in srgb, var(--bad) 45%, transparent) }
+.bg4-msg.dir.live .txt, .bg4-msg.dir .txt.thinking { color: var(--text-2) }
+.bg4-codex-approval {
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 8%, var(--solid-2));
+  border-radius: 6px; margin: 8px 0; padding: 10px 12px;
+  display: grid; gap: 7px; max-width: 900px;
+}
+.bg4-codex-approval .who { color: var(--accent); font: 700 10px var(--mono); text-transform: uppercase; letter-spacing: .12em }
+.bg4-codex-approval code { color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere }
+.bg4-codex-approval .cwd { color: var(--text-3); font: 10px var(--mono); overflow-wrap: anywhere }
+
+/* RENDERED AGENT PROSE. The director and the seats write GFM; this styles the
+   React elements Markdown.tsx builds from it, wherever agent text is read
+   (the chat, the inspector's say/steer rows). The host `.txt` sets pre-wrap
+   for plain strings - rendered markdown carries its own structure, so undo
+   it or every <p> gap doubles. */
+.bg-md { white-space: normal }
+.bg-md p { margin: 0 0 8px }
+.bg-md > :last-child { margin-bottom: 0 }
+.bg-md .mdh {
+  font-weight: 600; margin: 10px 0 6px;
+  border-bottom: 1px solid var(--line); padding-bottom: 3px;
+}
+.bg-md > .mdh:first-child { margin-top: 0 }
+.bg-md code {
+  font: 400 11px var(--mono); background: rgba(128, 128, 128, .14);
+  border-radius: 3px; padding: 1px 4px; overflow-wrap: anywhere;
+}
+.bg-md pre {
+  background: rgba(128, 128, 128, .1); border: 1px solid var(--line);
+  border-radius: 5px; padding: 8px 10px; margin: 0 0 8px; overflow-x: auto;
+}
+.bg-md pre code { background: none; padding: 0 }
+.bg-md ul, .bg-md ol { margin: 0 0 8px; padding-left: 20px }
+.bg-md li { margin: 2px 0 }
+.bg-md blockquote {
+  border-left: 2px solid var(--line-strong); margin: 0 0 8px; padding: 0 0 0 10px;
+  color: var(--text-2);
+}
+.bg-md hr { border: none; border-top: 1px solid var(--line); margin: 10px 0 }
+.bg-md a { color: var(--accent) }
+.bg-md .tblwrap { overflow-x: auto; margin: 0 0 8px }
+.bg-md table { border-collapse: collapse; font-size: 11.5px }
+.bg-md th, .bg-md td {
+  border: 1px solid var(--line); padding: 3px 8px; text-align: left;
+  vertical-align: top;
+}
+.bg-md th { background: rgba(128, 128, 128, .08); font-weight: 600 }
+
+/* THE SEAT PILL — which agent ran this, at a glance, in the same colour the
+   floor and the graph already use for that seat. A card's title says WHAT
+   happened; the SeatStamp beside it says WHO and WHEN. */
+.bg4-seatpill {
+  font: 600 10px var(--mono); letter-spacing: .04em; text-transform: uppercase;
+  color: var(--seat); background: color-mix(in srgb, var(--seat) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--seat) 35%, transparent);
+  border-radius: 3px; padding: 1px 6px;
+}
+
+/* ONE TOOL CALL, ONE LINE — what a terminal session shows while it works. It
+   is deliberately not a card: a turn that reads six files would otherwise be
+   six panels between two sentences. */
+.bg4-toolline {
+  display: flex; align-items: center; gap: 8px; padding: 2px 12px 3px;
+  font: 400 11px var(--mono); color: var(--text-3); max-width: 900px;
+}
+.bg4-toolline b { color: var(--text-2); font-weight: 500 }
+.bg4-toolline span {
+  flex: 1; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ── 5b · the live console ───────────────────────────────────────────────── */
+.bg4-side-head { border-bottom: 1px solid var(--line); flex: none }
+.bg4-modes .mantine-SegmentedControl-indicator { background: var(--solid-2); border: 1px solid var(--accent); box-shadow: none }
+.bg4-modes .mantine-SegmentedControl-label { color: var(--text-2) }
+.bg4-modes [data-active] .mantine-SegmentedControl-label,
+.bg4-modes .mantine-SegmentedControl-label[data-active] { color: var(--text) !important }
+.bg4-modes .mantine-SegmentedControl-label:hover { color: var(--text) }
+.bg4-side-tabs { flex: none; padding-top: 8px }
+.bg4-side-body { flex: 1; min-height: 0 }
+.bg4-side-note {
+  flex: none; padding: 8px 12px; border-top: 1px dashed var(--line);
+  color: var(--text-3);
+}
+.bg4-console-side { display: flex; flex-direction: column }
+.bg4-sidecard .tile {
+  display: grid; place-items: center; width: 24px; height: 24px; flex: none;
+  border-radius: 5px;
+}
+.bg4-lineage { padding-left: 10px; border-left: 1px solid var(--line) }
+.bg4-lineage-row .dot { width: 6px; height: 6px; border-radius: 50%; flex: none }
+.bg4-msg .foot {
+  margin-top: 6px; font: 500 10px var(--mono); color: var(--text-3);
+}
+
+/* ═══ MANTINE, WEARING THIS APP'S TOKENS ═══════════════════════════════════
+   ONE BLOCK, AT DOUBLED SPECIFICITY, AND BOTH HALVES OF THAT MATTER.
+
+   This used to be a <style> rendered inside Themed(), i.e. once per island.
+   Every MantineProvider also injects its OWN variables block, unlayered, at
+   `:root[data-mantine-color-scheme="dark"]` — so with seven islands there were
+   fourteen competing blocks at identical specificity and the winner was
+   whichever mounted last. Identical code produced a themed dropdown in one
+   session and a white one on a black page in another. `:root:root` outranks
+   every one of them, and being in a stylesheet rather than a component means it
+   is there before the first island mounts.
+
+   THE DARK SCALE ITSELF, not only the semantic aliases on top of it: Mantine
+   resolves --mantine-color-default and friends FROM the scale, so overriding
+   only the aliases left inputs and panels on Mantine's own #2e2e2e while the
+   buttons beside them sat on this app's ground.
+
+   TYPOGRAPHY IS PAGE-WIDE. Mantine's stylesheet styles the body element, and
+   the mantine layer outranks the base layer that used to own that rule — left
+   at its default the WHOLE dashboard, every classic view included, fell back to
+   Times New Roman at 16px.
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root:root,
+:root:root[data-mantine-color-scheme="dark"],
+:root:root[data-mantine-color-scheme="light"] {
+  --mantine-color-dark-0: var(--text);
+  --mantine-color-dark-1: var(--text-2);
+  --mantine-color-dark-2: var(--text-2);
+  --mantine-color-dark-3: var(--text-3);
+  --mantine-color-dark-4: var(--line);
+  --mantine-color-dark-5: var(--solid-2);
+  --mantine-color-dark-6: var(--solid-1);
+  --mantine-color-dark-7: var(--bg);
+  --mantine-color-dark-8: var(--bg);
+  --mantine-color-dark-9: var(--bg);
+  /* Light-scheme surfaces come off --mantine-color-white, not the body colour,
+     so a dropdown on the light ground rendered pure #fff against panels that
+     are #fbfaf8 — a white card floating on off-white paper. */
+  --mantine-color-white: var(--solid-1);
+  --mantine-color-black: var(--text);
+  --mantine-color-body: var(--bg);
+  --mantine-color-text: var(--text);
+  --mantine-color-dimmed: var(--text-3);
+  --mantine-color-bright: var(--text);
+  --mantine-color-default: var(--solid-1);
+  --mantine-color-default-hover: var(--solid-2);
+  --mantine-color-default-color: var(--text);
+  --mantine-color-default-border: var(--line);
+  --mantine-color-placeholder: var(--text-3);
+  --mantine-color-anchor: var(--accent);
+  --mantine-color-error: var(--bad);
+  --mantine-primary-color-filled: var(--accent);
+  --mantine-primary-color-filled-hover: var(--accent-hover);
+  --mantine-primary-color-light: var(--accent-soft);
+  --mantine-primary-color-light-hover: var(--accent-soft);
+  --mantine-primary-color-light-color: var(--accent);
+  --mantine-primary-color-contrast: var(--accent-fg);
+  --mantine-font-family: var(--sans);
+  --mantine-font-family-monospace: var(--mono);
+  --mantine-font-family-headings: var(--sans);
+  --mantine-font-size-xs: var(--fs-xs);
+  --mantine-font-size-sm: var(--fs-sm);
+  --mantine-font-size-md: var(--fs-base);
+  --mantine-font-size-lg: var(--fs-lg);
+  --mantine-font-size-xl: var(--fs-xl);
+  --mantine-line-height: var(--lh);
+}
+
+/* MANTINE'S TOOLTIP IS INVERTED BY DESIGN AND THAT BREAKS ON A THEMED APP.
+   On the dark scheme it paints itself `--mantine-color-gray-2` (a LIGHT box)
+   and writes in `--mantine-color-black` — which this app has redefined to mean
+   "the text colour", i.e. near-white. Result: a white box with white text in
+   it. Every tooltip in the room read as a blank rectangle, which is worse than
+   having none, because a badge with an empty pop-out looks broken rather than
+   undocumented.
+
+   So the tooltip is painted from the app's own surface tokens like every other
+   floating surface, and the arrow with it — an unstyled arrow leaves a light
+   triangle hanging off a dark box. */
+:root:root .mantine-Tooltip-tooltip {
+  background: var(--solid-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  font: 400 11px/1.55 var(--sans);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .38);
+}
+:root:root .mantine-Tooltip-arrow {
+  background: var(--solid-2); border: 1px solid var(--line);
+}
+
+/* The theme switch is a visual decision, so it shows the material instead of
+   asking four labels to describe it. The miniature is deliberately structural:
+   rail, stage, toolbar and card are the same hierarchy the app actually uses. */
+.bg4-theme-menu-item .mantine-Menu-itemLabel {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+}
+.bg4-theme-menu-copy { flex: 1; min-width: 0; display: grid; gap: 1px }
+.bg4-theme-menu-copy b { color: var(--text); font: 500 12px var(--sans) }
+.bg4-theme-menu-copy small {
+  color: var(--text-3); font: 400 10px var(--sans); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.bg4-theme-sample {
+  --pv-bg: #090a0d; --pv-rail: #101218; --pv-card: #1a1e26;
+  --pv-line: #333a46; --pv-text: #eef2f5; --pv-accent: #ff6a3d;
+  position: relative; width: 100%; height: 112px; display: grid; grid-template-columns: 23% 1fr;
+  overflow: hidden; border-radius: 7px; background: var(--pv-bg);
+  border: 1px solid var(--pv-line); box-shadow: inset 0 1px rgba(255,255,255,.06);
+}
+.bg4-theme-sample.compact { width: 44px; height: 30px; border-radius: 4px; flex: none }
+.bg4-theme-sample[data-ground="light"] {
+  --pv-bg: #e9edf0; --pv-rail: #f2f4f6; --pv-card: #fff;
+  --pv-line: #b8c0c7; --pv-text: #20252a; --pv-accent: #ad390d;
+}
+.bg4-theme-sample[data-ground="orbit"] {
+  --pv-bg: #000; --pv-rail: #08090d; --pv-card: #0e1118;
+  --pv-line: #78bae6; --pv-text: #e3f0fa; --pv-accent: #9fc7ea;
+  border-color: #8ebbd4;
+  box-shadow: 0 0 0 1px rgba(180,160,238,.35), inset 0 1px rgba(255,255,255,.12);
+}
+.bg4-theme-sample[data-ground="blueprint"] {
+  --pv-bg: #073b78; --pv-rail: #0a4b91; --pv-card: #0b4382;
+  --pv-line: #5db9e8; --pv-text: #f1f8ff; --pv-accent: #ffd24a;
+  background-color: var(--pv-bg);
+  background-image: linear-gradient(rgba(106,194,235,.12) 1px,transparent 1px),
+                    linear-gradient(90deg,rgba(106,194,235,.12) 1px,transparent 1px);
+  background-size: 9px 9px;
+}
+.bg4-theme-sample[data-ground="pocket"] {
+  --pv-bg: #899a5d; --pv-rail: #9dae6e; --pv-card: #adbd7d;
+  --pv-line: #59683c; --pv-text: #172016; --pv-accent: #7d164f;
+  border-color: #4b5934;
+  background-image: repeating-linear-gradient(0deg,rgba(23,32,22,.08) 0 1px,transparent 1px 4px);
+  box-shadow: 3px 3px 0 rgba(37,48,29,.28), inset 0 1px rgba(255,255,220,.24);
+}
+.bg4-theme-sample[data-ground="candy"] {
+  --pv-bg: #cadde5; --pv-rail: #dcebef; --pv-card: #f7fbfc;
+  --pv-line: #8eb1bf; --pv-text: #15252e; --pv-accent: #1847c7;
+  border-color: #7da5b5;
+  background-image: radial-gradient(circle at 88% 12%,rgba(24,71,199,.16),transparent 34%);
+  box-shadow: inset 0 2px rgba(255,255,255,.8), 0 5px 14px rgba(39,91,112,.18);
+}
+.bg4-theme-sample[data-ground="mythic"] {
+  --pv-bg: #09060d; --pv-rail: #160d1c; --pv-card: #25142e;
+  --pv-line: #7c586f; --pv-text: #f6e8c8; --pv-accent: #ffc857;
+  border-color: #a87b45;
+  background-image: radial-gradient(circle at 78% 22%,rgba(190,70,255,.28),transparent 30%),
+                    linear-gradient(135deg,transparent 46%,rgba(255,200,87,.12) 47% 49%,transparent 50%);
+  box-shadow: inset 0 0 0 1px rgba(255,200,87,.18),0 5px 18px rgba(92,25,115,.32);
+}
+.bg4-theme-sample[data-ground="flux"] {
+  --pv-bg: #060817; --pv-rail: #0a0e22; --pv-card: #151d38;
+  --pv-line: #596aa0; --pv-text: #f1f3ff; --pv-accent: #ff6a3d;
+  background-image: radial-gradient(circle at 72% 18%,rgba(24,0,173,.62),transparent 34%),
+                    radial-gradient(circle at 18% 82%,rgba(255,106,61,.4),transparent 38%);
+  animation: bg4-flux-sample 7s ease-in-out infinite alternate;
+  box-shadow: inset 0 1px rgba(185,255,241,.12),0 6px 18px rgba(0,10,18,.35);
+  --flux-preview-x: 74%; --flux-preview-y: 20%;
+}
+@keyframes bg4-flux-sample {
+  to { background-position: -16px 9px, 18px -7px; filter: hue-rotate(16deg) }
+}
+.bg4-theme-sample[data-ground="flux"] :is(.rail,.stage) { position: relative; z-index: 1 }
+.bg4-theme-sample .flux-live {
+  position: absolute; z-index: 2; inset: 0 0 0 23%; overflow: hidden; pointer-events: none;
+}
+.bg4-theme-sample .flux-live svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.bg4-theme-sample .flux-live path { fill: none; vector-effect: non-scaling-stroke }
+.bg4-theme-sample .flux-live .route { stroke: rgba(113,102,255,.5); stroke-width: 1.2 }
+.bg4-theme-sample .flux-live .pulse {
+  stroke: #ff6a3d; stroke-width: 1.8; stroke-linecap: round;
+  stroke-dasharray: 3 18; animation: bg4-flux-route 2.8s linear infinite;
+  filter: drop-shadow(0 0 2px rgba(255,106,61,.8));
+}
+.bg4-theme-sample .flux-live circle {
+  fill: #0e142b; stroke: #8490ff; stroke-width: 1.5; vector-effect: non-scaling-stroke;
+}
+.bg4-theme-sample .flux-focus {
+  position: absolute; z-index: -1; left: calc(var(--flux-preview-x) - 34px);
+  top: calc(var(--flux-preview-y) - 34px); width: 68px; height: 68px; border-radius: 50%;
+  background: radial-gradient(circle,rgba(24,0,173,.7),rgba(255,106,61,.2) 42%,transparent 70%);
+  transition: left .18s ease-out,top .18s ease-out;
+}
+@keyframes bg4-flux-route { to { stroke-dashoffset: -42 } }
+.bg4-theme-sample.compact .flux-live .pulse { stroke-width: 1.2; filter: none }
+.bg4-theme-sample.compact .flux-focus { width: 30px; height: 30px; left: calc(var(--flux-preview-x) - 15px); top: calc(var(--flux-preview-y) - 15px) }
+.bg4-theme-sample[data-ground="system"] {
+  --pv-bg: #111318; --pv-rail: #f1f3f5; --pv-card: #fafbfc;
+  --pv-line: #9ea8b2; --pv-text: #20252a; --pv-accent: #ff6a3d;
+  background: linear-gradient(90deg,#0b0d11 0 50%,#e9edf0 50%);
+}
+.bg4-theme-sample .rail {
+  padding: 9px 5px; display: flex; flex-direction: column; gap: 5px;
+  background: var(--pv-rail); border-right: 1px solid var(--pv-line);
+}
+.bg4-theme-sample .rail i { height: 4px; border-radius: 3px; background: var(--pv-line) }
+.bg4-theme-sample .rail i:first-child { background: var(--pv-accent); width: 70% }
+.bg4-theme-sample .stage { padding: 10px; display: grid; grid-template-rows: 7px 1fr; gap: 10px }
+.bg4-theme-sample .head { width: 58%; border-radius: 4px; background: var(--pv-text); opacity: .8 }
+.bg4-theme-sample .card {
+  display: grid; align-content: center; gap: 6px; padding: 10px;
+  border-radius: 5px; border: 1px solid var(--pv-line); background: var(--pv-card);
+}
+.bg4-theme-sample .card b { display: block; height: 4px; border-radius: 3px; background: var(--pv-text); opacity: .72 }
+.bg4-theme-sample .card b:last-child { width: 63%; opacity: .34 }
+
+.bg4-theme-grid {
+  display: grid; grid-template-columns: repeat(2,minmax(220px,1fr));
+  gap: 12px; padding: 22px 0 8px; max-width: 820px;
+}
+.bg4-theme-grid > button {
+  position: relative; min-width: 0; padding: 7px; display: grid;
+  grid-template-columns: 1fr auto; gap: 10px; text-align: left;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--solid-1);
+  color: var(--text); cursor: pointer; transition: border-color .12s ease, transform .12s ease;
+}
+.bg4-theme-grid > button:hover { border-color: var(--line-strong); transform: translateY(-1px) }
+.bg4-theme-grid > button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft) }
+.bg4-theme-grid .bg4-theme-sample { grid-column: 1/-1 }
+.bg4-theme-grid .copy { display: grid; gap: 2px; padding: 0 4px 3px }
+.bg4-theme-grid .name { display: flex; align-items: center; gap: 6px; font: 500 13px var(--sans) }
+.bg4-theme-grid .note { color: var(--text-3); font: 400 11px var(--sans) }
+.bg4-theme-grid .check {
+  width: 24px; height: 24px; display: grid; place-items: center;
+  border-radius: 50%; color: var(--accent); background: var(--accent-soft);
+}
+.bg4-theme-grid > button[data-ground="system"] {
+  grid-column: 1/-1; grid-template-columns: 112px minmax(0,1fr) auto; align-items: center;
+}
+.bg4-theme-grid > button[data-ground="system"] .bg4-theme-sample {
+  grid-column: auto; height: 58px;
+}
+@media (max-width: 720px) { .bg4-theme-grid { grid-template-columns: 1fr } }
+@media (prefers-reduced-motion: reduce) { .bg4-theme-grid > button { transition: none } }
+@media (prefers-reduced-motion: reduce) {
+  .bg4-theme-sample[data-ground="flux"],.bg4-theme-sample .flux-live .pulse { animation: none }
+  .bg4-theme-sample .flux-focus { transition: none }
+}
+
+/* Flux lets the live field pass through the shell chrome without turning
+   every interior card into glass. Large containment surfaces carry the blur;
+   reading surfaces stay solid. */
+:root[data-theme="flux"] :is(.bg4-rail, .bg4-nav, .bg4-head) {
+  background: var(--glass-1);
+}
+:root[data-theme="flux"] :is(.bg4-insp, .bg4-console-side) {
+  background: var(--glass-2);
+}
+
+/* ── orbit ────────────────────────────────────────────────────────────────
+   The ONE ground that changes this shell's material rather than its colours.
+   It lives here and not in app.css's `@layer theme` for a mechanical reason:
+   this file is unlayered, so every rule above beats every layer in app.css —
+   and a layered `:root[data-theme="orbit"] .bg4-rail` would lose to the plain
+   `.bg4-rail` twenty lines up, however specific it is. A ground-conditional
+   rule has to sit next to the rule it conditions.
+
+   FROSTED, NOT TINTED. The chrome painted itself with the opaque triplet, so
+   on a vanta ground it was four flat black rectangles. Glass plus the theme's
+   wide blur makes them panes: what is behind them scatters through, which is
+   the only reason a dark surface reads as glass rather than as paint.
+
+   ROUNDED, because the corner is where the eye reads thickness — a square
+   corner cannot look like glass at any blur. The rail and the nav are cut by
+   the viewport rather than floating, so they round only the edge that faces
+   the stage; the inspector and the cards round properly. */
+:root[data-theme="orbit"] :is(.bg4-rail, .bg4-nav, .bg4-head) {
+  background: var(--glass-1);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+}
+:root[data-theme="orbit"] :is(.bg4-insp, .bg4-console-side) {
+  background: var(--glass-2);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+}
+:root[data-theme="orbit"] .bg4-sidecard { border-radius: 9px }
+:root[data-theme="orbit"] .bg4-insp { border-radius: 14px 0 0 14px }
+
+/* The bloom a lit bevel throws, and the two-part sheen that turns a flat pane
+   into a curved one. Both are shadows: no new layer, and neither touches the
+   fill, so the surfaces stay black. */
+:root[data-theme="orbit"] :is(
+    .bg4-sidecard, .bg4-console-side, .bg4-insp) {
+  box-shadow: var(--iris-bloom), var(--sheen);
+}
+
+/* ── settings: the group rail ─────────────────────────────────────────────
+   ONE GROUP AT A TIME. All ten groups at once is a 9,000px page, and the three
+   Generator panels are whole classic UIs — ~2,500px between them — so rendering
+   them first pushed the first real setting three screens down. The reference
+   has a rail for this reason. Searching still spans every group: a filter that
+   only looks in the group you happen to be standing in is a filter that lies. */
+.bg4-settings-split {
+  flex: 1; min-height: 0; display: grid; grid-template-columns: 190px minmax(0, 1fr);
+}
+.bg4-settings-rail {
+  display: flex; flex-direction: column; gap: 1px; min-height: 0; overflow-y: auto;
+  padding: 10px 8px; border-right: 1px solid var(--line); background: var(--solid-1);
+}
+.bg4-settings-rail button {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+  border: 0; border-radius: 5px; background: transparent; cursor: pointer;
+  padding: 6px 9px; color: var(--text-2);
+  font: 400 12px var(--sans);
+}
+.bg4-settings-rail button:hover { background: rgba(255, 255, 255, .03); color: var(--text) }
+.bg4-settings-rail button.on { background: rgba(255, 255, 255, .06); color: var(--text) }
+.bg4-settings-rail .l { flex: 1; min-width: 0 }
+.bg4-settings-rail .n {
+  font: 500 10px var(--mono); color: var(--text-3);
+}
+
+/* THE RAIL'S TABS ARE ONE ROW, SCROLLED — five pills do not fit 330px and
+   Mantine wraps them into two ragged lines by default. Scrolling keeps every
+   tab reachable; a "more" menu would hide one of five. */
+.bg4-side-tabs .mantine-Tabs-list { flex-wrap: nowrap }
+.bg4-side-tabs [role="tablist"] {
+  flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+}
+.bg4-side-tabs [role="tablist"]::-webkit-scrollbar { display: none }
+.bg4-side-tabs [role="tab"] { white-space: nowrap; flex: none }
+
+/* The console with a live board and an empty conversation. Not an error and
+   not a void — a sentence saying which of the two it is. */
+.bg4-console-quiet {
+  display: flex; flex-direction: column; gap: 7px;
+  max-width: 62ch; margin: 40px auto; padding: 18px 20px;
+  border: 1px dashed var(--line); border-radius: 8px;
+}
+.bg4-console-quiet b { font: 450 13px var(--sans); color: var(--text-2) }
+.bg4-console-quiet span { font: 400 12px/1.7 var(--sans); color: var(--text-3) }
+
+/* The delegation graph. Scrolls in both axes — a fan-out is whatever shape it
+   is, and squeezing it into the rail's width would make every label unreadable
+   to avoid one scrollbar. */
+.bg4-graph { flex: 1; min-height: 0; overflow: auto; padding: 10px }
+.bg4-graph .nd { cursor: pointer }
+.bg4-graph .nd:hover rect:first-of-type { fill: var(--surface-3) }
+.bg4-graph text { font-family: var(--mono); pointer-events: none }
+.bg4-graph .id { font-size: 9px; fill: var(--text-3) }
+.bg4-graph .ti { font-size: 10px; fill: var(--text) }
+.bg4-graph .st { font-size: 9px }
+
+/* ── the adjustable board rail ─────────────────────────────────────────────
+   THE BOARD GETS THE ROOM, NOT THE EMPTY CONSOLE.
+
+   The rail used to be a flat 340px with the conversation taking everything
+   else, and that is backwards for how this screen is actually used. Work
+   arrives on the board from seats, MCP calls and chains — the console pane is
+   frequently empty ("Nothing has been said in this console") while the board
+   is the thing with content in it. So the wide half was reserved for the empty
+   pane, and the half doing the work was squeezed hard enough to truncate its
+   own tab strip: "Queue / Asked you / Approve / Respons…", with Chat and
+   Stream clipped off entirely.
+
+   Ratios rather than pixels, so it holds at any window size: the console keeps
+   a readable minimum and the board takes a bit over twice the remainder. The
+   drag grip still wins — it sets --rail to a pixel value, which replaces the
+   fraction outright — so anyone who prefers the old split sets it once and
+   keeps it.
+
+   Below 1400px the board goes back to a fixed 340px: there the console is the
+   pane in danger of becoming unusable, and giving the board 2.2fr of a small
+   space starves it. */
+.bg4-console.live {
+  grid-template-columns: minmax(360px, 1fr) 6px var(--rail, minmax(0, 2.2fr));
+}
+@media (max-width: 1400px) {
+  .bg4-console.live { grid-template-columns: minmax(0, 1fr) 6px var(--rail, 340px) }
+}
+/* LAST, SO IT ACTUALLY WINS. .bg4-console-side is display:none below 1180px,
+   but the track it lived in was still being declared by the rules above --
+   later rule, same specificity -- so a narrow window reserved 340px plus a
+   drag grip for a pane that was not rendered. One column, and no grip to grab
+   for a rail that is not there. */
+@media (max-width: 1180px) {
+  .bg4-console.live { grid-template-columns: minmax(0, 1fr) }
+  .bg4-railgrip { display: none }
+  .bg4-mobile-board { position: absolute; z-index: 5; top: 8px; right: 10px; display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--solid-2); color: var(--text); font: 550 11px var(--sans); cursor: pointer }
+  .bg4-mobile-board span { display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--warn); color: var(--bg); font: 650 9px var(--mono) }
+  .bg4-console-side { display: flex !important; position: fixed; z-index: 502; top: 42px; right: 0; bottom: 0; width: min(420px, 94vw); border-left: 1px solid var(--line-strong); box-shadow: var(--shadow-4); transform: translateX(102%); transition: transform var(--dur-slow) var(--ease) }
+  .bg4-console.rail-open .bg4-console-side { transform: translateX(0) }
+  .bg4-mobile-scrim { position: fixed; z-index: 501; inset: 42px 0 0; border: 0; background: var(--scrim); cursor: default }
+  .bg4-console.rail-open .bg4-mobile-scrim { display: block }
+  .bg4-mobile-close { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--text-2); cursor: pointer }
+}
+@media (prefers-reduced-motion: reduce) { .bg4-console-side { transition: none } }
+.bg4-railgrip {
+  cursor: col-resize; background: transparent; position: relative;
+  border-left: 1px solid var(--line); touch-action: none;
+}
+.bg4-railgrip:hover, .bg4-console.dragging .bg4-railgrip {
+  background: var(--accent); border-left-color: var(--accent);
+}
+/* A 6px column is the right hit target and the wrong visual weight, so the
+   line is the border and the grip is the padding around it. */
+.bg4-console.dragging { user-select: none; cursor: col-resize }
+
+/* The graph pane: canvas plus its own detail rail, which agents_graph.js
+   opens by adding .open to it. */
+.bg4-graphwrap { flex: 1; min-height: 0; display: flex; position: relative }
+.bg4-graphwrap .cg-canvas { flex: 1; min-width: 0; min-height: 0; position: relative }
+
+/* THE NODE INSPECTOR IS A DRAWER, and it had no styles at all in this shell.
+   agents_graph.js opens the same element in two consoles: the classic one gives
+   it id="ck-detail", which app.css dresses as an absolutely-positioned drawer,
+   and this one gives it class="cg-detail", which nothing styled. So clicking a
+   node dropped an unstyled block into the flex row: full width, in normal flow,
+   shoving the canvas aside and painting over the tabs above it.
+   The contents are already styled — the .cg-* rules in app.css are in a layer,
+   not scoped to the old console — so only the drawer chrome was missing. */
+.bg4-graphwrap .cg-detail {
+  position: absolute; top: 0; right: 0; bottom: 0; z-index: 6;
+  width: min(320px, 86%);
+  background: var(--surface-1); border-left: 1px solid var(--line);
+  padding: 14px; overflow-y: auto;
+  /* Parked off-canvas rather than hidden, so it slides the way the classic
+     one does and so an empty rail cannot swallow clicks meant for the graph. */
+  transform: translateX(102%);
+  transition: transform var(--dur, .16s) var(--ease, ease);
+}
+.bg4-graphwrap .cg-detail.open { transform: none }
+
+/* ── drilling into a step ────────────────────────────────────────────────
+   A tool result is one line of JSON. The collapsed row shows the first 160
+   characters — which for a failure is the opening brace and `"ok": false`,
+   with the reason starting exactly where the slice ends. So the row opens. */
+.bg4-steprow {
+  display: flex; align-items: baseline; gap: 8px; width: 100%;
+  border: 0; background: transparent; padding: 0; cursor: pointer;
+  color: inherit; text-align: left;
+}
+.bg4-steprow:disabled { cursor: default }
+.bg4-steprow:hover:not(:disabled) .lab { color: var(--accent) }
+.bg4-steprow .err {
+  font: 500 9px var(--mono); letter-spacing: .12em; text-transform: uppercase;
+  color: var(--bad); border: 1px solid var(--bad-line); border-radius: 3px;
+  padding: 1px 5px;
+}
+/* A failed step reads as failed from the gutter, without opening it — a run
+   that continued past a refusal is the case this exists to surface. */
+.bg4-step.bad .dot { color: var(--bad); border-color: var(--bad-line) }
+
+.bg4-stepfull { position: relative; margin-top: 6px }
+.bg4-stepfull pre {
+  margin: 0; max-height: 340px; overflow: auto;
+  padding: 9px 11px; border: 1px solid var(--line); border-radius: 5px;
+  background: var(--solid-1); color: var(--text-2);
+  font: 400 10px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.bg4-copy {
+  position: absolute; top: 5px; right: 5px;
+  border: 1px solid var(--line); border-radius: 3px; background: var(--solid-2);
+  color: var(--text-3); font: 500 9px var(--mono); padding: 2px 7px;
+  cursor: pointer; text-transform: uppercase; letter-spacing: .1em;
+}
+.bg4-copy:hover { border-color: var(--accent); color: var(--accent) }
+
+/* The graph's own toolbar: the filter, and a fit. Floats over the canvas —
+   a canvas that scrolls should not lose its controls off the top. */
+.bg4-graphbar {
+  position: absolute; top: 8px; left: 8px; z-index: 2;
+  display: flex; align-items: center; gap: 4px;
+  padding: 3px; border: 1px solid var(--line); border-radius: 5px;
+  background: color-mix(in srgb, var(--solid-1) 88%, transparent);
+}
+.bg4-graphbar .sp { width: 6px }
+.bg4-graphbar button {
+  border: 0; background: transparent; color: var(--text-3); cursor: pointer;
+  font: 500 9px var(--mono); letter-spacing: .1em; text-transform: uppercase;
+  padding: 3px 9px; border-radius: 3px;
+}
+.bg4-graphbar > span {
+  color: var(--text-3); font: 500 9px var(--mono); letter-spacing: .1em;
+  text-transform: uppercase; padding: 3px 9px; cursor: pointer; border-radius: 3px;
+}
+.bg4-graphbar > span.on { color: var(--accent); background: var(--accent-soft) }
+.bg4-graphbar button:hover { color: var(--text-2) }
+.bg4-graphbar button.on { background: var(--accent-soft); color: var(--accent) }
+
+/* ── the stream panel ────────────────────────────────────────────────────
+   The redaction switch and the six OBS overlays, which were served and linked
+   from nowhere. */
+.bg4-stream { padding: 10px; display: flex; flex-direction: column; gap: 8px }
+
+/* The switch reads as a warning while it is OFF, because off is the state with
+   a cost — full paths, identity and keys in every response. */
+.bg4-stream-sw {
+  display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px;
+  border: 1px solid var(--warn-line); border-radius: 7px;
+  background: var(--warn-soft); color: var(--warn);
+}
+.bg4-stream-sw.on {
+  border-color: var(--good-line); background: var(--good-soft); color: var(--good);
+}
+.bg4-stream-sw .b { flex: 1; min-width: 0 }
+.bg4-stream-sw .t { font: 450 12px var(--sans) }
+.bg4-stream-sw .s {
+  margin-top: 3px; font: 400 11px/1.5 var(--sans); color: var(--text-2);
+}
+.bg4-stream-n {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  font: 500 10px var(--mono); color: var(--text-3);
+}
+.bg4-stream-n .dim { color: var(--text-dim) }
+.bg4-stream-env { font: 400 10px/1.6 var(--mono); color: var(--text-3) }
+.bg4-stream-env code { color: var(--text-2) }
+.bg4-stream-h {
+  margin-top: 6px; font: 500 9px var(--mono); letter-spacing: .16em;
+  text-transform: uppercase; color: var(--text-3);
+}
+.bg4-overlay {
+  display: flex; align-items: center; gap: 8px; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--solid-2);
+}
+.bg4-overlay .b { flex: 1; min-width: 0 }
+.bg4-overlay .t { font: 450 12px var(--sans); color: var(--text) }
+.bg4-overlay .t .r {
+  margin-left: 7px; font: 500 9px var(--mono); color: var(--text-3);
+}
+.bg4-overlay .s { margin-top: 2px; font: 400 11px/1.5 var(--sans); color: var(--text-3) }
+.bg4-stream-warn {
+  display: flex; align-items: flex-start; gap: 8px; padding: 9px 11px;
+  border: 1px solid var(--warn-line); border-radius: 6px;
+  background: var(--warn-soft); font: 400 11px/1.55 var(--sans); color: var(--text-2);
+}
+.bg4-chathost { height: 100%; min-height: 0; overflow: auto }
+
+/* ── the app's own window caption ────────────────────────────────────────────
+   Only present inside the frameless desktop window; TitleBar.tsx renders null
+   in a browser tab and never adds .bg-framed there, so none of this applies.
+
+   THE HEIGHT IS SHARED WITH THE WNDPROC. bgate_ui/webview2.py claims the top
+   CAPTION_H device pixels as HTCAPTION so Windows handles dragging, snapping
+   and double-click-to-maximise itself. If this height and that constant
+   disagree, part of the drawn bar stops dragging or part of the page below it
+   starts to — tests/test_webview2.py asserts they match. */
+.bg-framed body,
+html.bg-framed body { padding-top: 44px }
+
+.bg-titlebar {
+  position: fixed; inset: 0 0 auto 0; z-index: 900;
+  display: flex; align-items: stretch;
+  background: var(--solid-2); border-bottom: 1px solid var(--line);
+  /* The strip is a Windows caption as far as input is concerned, so the page
+     must not also try to select text in it on a drag. */
+  user-select: none; -webkit-user-select: none;
+}
+.bg-titlebar-drag { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 12px }
+.bg-titlebar-name {
+  font: 500 11px var(--mono); letter-spacing: .1em;
+  text-transform: uppercase; color: var(--text-3);
+}
+.bg-titlebar-buttons { display: flex; flex: none }
+.bg-winbtn {
+  width: 46px; display: grid; place-items: center;
+  background: none; border: 0; padding: 0; cursor: pointer;
+  color: var(--text-2); transition: background .12s ease, color .12s ease;
+}
+.bg-winbtn:hover { background: var(--solid-3); color: var(--text) }
+.bg-winbtn:focus-visible { outline: 1px solid var(--accent); outline-offset: -3px }
+/* The one button whose hover is red on every Windows app, and the one people
+   look for by colour rather than by glyph. */
+.bg-winbtn-close:hover { background: #c42b1c; color: #fff }
+
+/* ── project switcher ────────────────────────────────────────────────────────
+   The nav footer's project name, made into the control that changes project.
+   It was static text and there was no other way to switch, so a second game on
+   the same machine was unreachable from inside the app. */
+.bg4-projswitch { position: relative; display: flex }
+.bg4-projbtn {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
+  color: inherit; font: inherit;
+}
+.bg4-projbtn .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.bg4-projbtn .cv { flex: none; font-size: 9px; color: var(--text-3) }
+.bg4-projbtn:hover .nm { color: var(--text) }
+
+/* Opens UPWARD: the footer sits at the bottom of the rail, so a menu dropping
+   down would render off-screen. */
+.bg4-projmenu {
+  /* FIXED, not absolute: this is portalled to <body> now (see
+     ProjectSwitch.tsx) so it is positioned against the viewport, and `left`
+     and `bottom` come from the rail button's measured rect. */
+  position: fixed; z-index: 950;
+  min-width: 280px; max-width: 420px; max-height: 60vh; overflow: auto;
+  /* The theme's own surface. Orbit frosts this (see app.css); dark and light
+     resolve it to an opaque hex, so it is solid there. */
+  background: var(--solid-2); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .55); padding: 5px;
+}
+.bg4-projhead {
+  padding: 6px 8px 7px; font: 500 9px var(--mono); letter-spacing: .14em;
+  text-transform: uppercase; color: var(--text-3);
+}
+.bg4-projempty { padding: 8px; font: 400 11px var(--sans); color: var(--text-3) }
+.bg4-projitem {
+  display: block; width: 100%; text-align: left; cursor: pointer;
+  background: none; border: 0; border-radius: 6px; padding: 7px 8px;
+}
+.bg4-projitem:hover:not(:disabled) { background: var(--solid-3) }
+.bg4-projitem:disabled { cursor: default; opacity: .75 }
+.bg4-projitem .nm { display: block; font: 450 12px var(--sans); color: var(--text) }
+.bg4-projitem .pa {
+  display: block; margin-top: 1px; font: 400 10px var(--mono);
+  color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bg4-projitem .cur {
+  display: inline-block; margin-top: 3px; font: 500 9px var(--mono);
+  letter-spacing: .1em; text-transform: uppercase; color: var(--accent);
+}
+.bg4-projsep { height: 1px; margin: 5px 4px; background: var(--line) }
+.bg4-projitem.new .nm { color: var(--accent) }
+/* Switching does not stop a running agent and cannot re-scope one. Said in the
+   menu, above the buttons, because after the reload there is nothing left to
+   say it to. */
+.bg4-projrunning {
+  display: flex; gap: 7px; align-items: flex-start;
+  margin: 0 4px 5px; padding: 7px 8px; border-radius: 6px;
+  background: var(--warn-soft); border: 1px solid var(--warn-line);
+  font: 400 11px/1.45 var(--sans); color: var(--text-2);
+}
+.bg4-projrunning .ti { flex: none; margin-top: 1px; color: var(--warn) }
+/* One click armed, not a modal: the second click is the same button, and the
+   label under it changes to say what it will now do. */
+.bg4-projitem.armed { background: var(--warn-soft) }
+.bg4-projitem.armed .cur { color: var(--warn) }
+.bg4-projwarn {
+  position: absolute; top: 7px; right: 7px; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--bad);
+}
+
+/* ── softer chrome ───────────────────────────────────────────────────────────
+   The shell read as hard: every panel edge was a full-strength 1px seam at the
+   same weight as every other, and the composer's focus state landed as a
+   bright rectangle around the one thing you are looking at. Nothing here
+   changes layout — only how loudly the edges speak.
+
+   The rule: STRUCTURE gets --line, everything INSIDE a panel gets --line-soft.
+   A list row and a panel boundary were the same colour, so a list of four rows
+   read as four panels. */
+.bg4-set, .bg4-settings-group, .bg4-row, .bg4-panel > * + * { border-color: var(--line-soft) }
+.bg4-card, .bg4-panel, .bg4-settings-split { border-radius: 12px }
+
+/* ── first-run card, on Mantine ──────────────────────────────────────────────
+   The only bespoke pieces left are the two that Mantine has no component for:
+   a row that opens a registered project, and a template card that behaves as a
+   radio. Everything else is TextInput / Button / Alert / Divider like the rest
+   of the app. */
+.fr-kind {
+  cursor: pointer; text-align: left; background: var(--solid-2);
+  border-color: var(--line-soft) !important;
+  transition: border-color .14s var(--ease, ease), background .14s var(--ease, ease);
+}
+.fr-kind:hover { border-color: var(--line) !important }
+.fr-kind.on {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line)) !important;
+  background: color-mix(in srgb, var(--accent) 7%, var(--solid-2));
+}
+.fr-mark { display: inline-flex; line-height: 0 }
+/* The registry can be any length; the card should not be. */
+
+/* ── ORBIT'S GLASS, WIRED TO THE SHELL THAT ACTUALLY EXISTS ──────────────────
+   The theme defines --glass-1/2/3 and --glass-filter (blur 28px, saturate
+   165%), and before this exactly three rules in the product consumed them:
+   `.rail-inner`, `.statusbar` and `.nc-node`. The first two are DEAD MARKUP —
+   the rail and the status bar became .bg4-rail and .bg4-head when the shell
+   moved into React, and the glass did not come with them. So the theme whose
+   entire premise is "glass on vanta black" was rendering glass on the graph
+   nodes and nowhere else.
+
+   Everything else in the theme got the alpha fill WITHOUT the blur, which is
+   not glass — it is a hole. Nobody notices on a panel lying flat on the page,
+   because what shows through is #000. It is very visible on anything that
+   floats, because what shows through is the page, sharp and fully legible.
+
+   TWO GROUPS, AND THE SPLIT IS NOT COSMETIC.
+
+     CHROME — the rail, the header, the nav column, the inspector. Fixed
+     furniture the content scrolls under. Glass here is the theme's whole idea.
+
+     FLOATING — drawers, menus, popovers, toasts. These need the blur MORE
+     (they land on text) and they get a heavier fill, because 28px of blur over
+     high-contrast copy still leaves a readable ghost at 84%.
+
+   WHAT IS DELIBERATELY ABSENT: .panel and the other bedded cards. Two reasons.
+   Nothing is behind them but the ground, so the filter costs a compositor
+   layer per panel and buys nothing; and backdrop-filter CREATES A STACKING
+   CONTEXT, so putting it on .panel promoted every panel above the notification
+   drawer and they painted straight through it. Measured, on screen.
+
+   On dark and light this whole block is inert: --glass-filter is `none` there
+   and --glass-* alias the opaque surface ramp, so these resolve to the same
+   paint they already had. Same contract .rail-inner had. */
+:root[data-theme="orbit"] :is(.bg4-rail, .bg4-nav, .bg4-head, .bg4-insp) {
+  background: var(--glass-1);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+}
+
+:root[data-theme="orbit"] :is(
+    .bg4-projmenu, .nt-drawer, .inspector, .asset-drawer, .toast, .bgs-pop,
+    .bs-drawer, .bs-drawer-h, .ask-card, .ask-pickbox, .pk-card, .fr-card,
+    .review-shell, .wl-modal-card,
+    .mantine-Menu-dropdown, .mantine-Popover-dropdown,
+    .mantine-Select-dropdown, .mantine-Combobox-dropdown,
+    .mantine-MultiSelect-dropdown, .mantine-Autocomplete-dropdown,
+    .mantine-HoverCard-dropdown, .mantine-Modal-content,
+    .mantine-Drawer-content) {
+  /* FROSTED. The engine does support backdrop-filter — proven with an
+     isolated probe served from this very app: a page of hard diagonal stripes
+     behind a blurred pane came back as a smooth wash, and
+     CSS.supports("backdrop-filter","blur(4px)") is true.
+
+     It failed HERE for a structural reason, now fixed: this drawer lived
+     inside .bg4-head and the project menu inside .bg4-rail, both of which
+     carry backdrop-filter in orbit. An element with backdrop-filter is a
+     BACKDROP ROOT — a descendant's filter samples only what is inside that
+     root, so these were blurring 42px of header and a 56px strip of rail
+     respectively, which is to say nothing. Both are portalled to <body> now.
+
+     The fill has to stay THIN or the blur is invisible: at --glass-2's .84 the
+     pane is effectively opaque and there is nothing to see through. The rim
+     highlight is what makes it read as a sheet rather than a hole. */
+  background: color-mix(in srgb, var(--glass-2) 66%, transparent);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+  border: 1px solid color-mix(in srgb, rgb(214,224,255) 15%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, rgb(214,224,255) 18%, transparent),
+    0 26px 64px -22px rgba(0, 0, 0, .9);
+}
+
+/* ── THE CHROME HAS TO OWN A LAYER, OR ITS OVERLAYS CANNOT ESCAPE ────────────
+   The bug: in orbit, the notification drawer, the project menu and every
+   dropdown anchored in the chrome rendered UNDERNEATH the stage — panels,
+   cards and buttons painted straight through them.
+
+   It was never a z-index value being too low. `backdrop-filter` CREATES A
+   STACKING CONTEXT, and orbit puts one on .bg4-rail, .bg4-nav, .bg4-head and
+   .bg4-insp. An overlay nested inside one of those is sealed into it: the
+   drawer's z-index:60 ranks it against its siblings in the header, and the
+   header itself then competes with .stage — where BOTH are z-index auto, so
+   the winner is DOM order, and the stage comes later.
+
+   That is also why it looked like an orbit-only bug. On dark and light
+   --glass-filter is `none`, no context is created, and the drawer's 60 is
+   evaluated against the stage directly, where it wins.
+
+   So the chrome is given a layer of its own, above the stage and below the
+   overlay scale (--z-drawer is 60). Every overlay anchored in the chrome now
+   rides above the stage inside it, on every ground — this is not orbit-scoped,
+   because the correct painting order is not a property of the theme. */
+:is(.bg4-rail, .bg4-nav, .bg4-head, .bg4-insp) {
+  /* NO `position` HERE. These are children of the body grid, and a GRID ITEM
+     honours z-index while staying statically positioned — which is the whole
+     reason this works without touching layout. Setting position:relative took
+     .bg4-insp out of whatever positioning it had and dropped it back into the
+     flow, where it claimed its 340px and shoved every column across. */
+  z-index: 40;
+}
+
+
+/* THE NOTEPAD DRAWER RESERVES ITS OWN SPACE INSTEAD OF COVERING THINGS.
+   It is position:fixed against the right edge, so with the shell still
+   occupying the full viewport the drawer sat ON TOP of whatever was there --
+   and what is there, on the Playtests screen, is the right end of the control
+   bar: the record button and the stop button. The one panel you take notes
+   about was hiding the controls for the thing you were taking notes on, and
+   from the user's side the stop button simply did not exist.
+
+   Padding the shell by exactly the drawer's width (--ptn-w, published by
+   views/playtests/playtests.css so the two cannot drift) makes the grid resolve narrower and the
+   bar reflow inside it. Nothing ends up underneath.
+
+   Not applied under 640px, where the drawer is the whole window: reserving
+   100vw would leave the app zero columns wide. There it stays an overlay, and
+   closing it is the way back. */
+body.ptn-open .bg4 {
+  padding-right: var(--ptn-w, 380px);
+  box-sizing: border-box;
+}
+@media (max-width: 640px) {
+  body.ptn-open .bg4 { padding-right: 0 }
+}
+
+
+/* ── resume in CLI ─────────────────────────────────────────────────────────── */
+
+/* A HANDOFF, NOT A PRIMARY ACTION. It is a disclosure rather than a button on
+   the header because most people opening an item are reading its steps; the
+   ones who want a terminal know they want one. */
+.bg4-cli { margin-top: 8px }
+.bg4-cli-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 7px; border-radius: 4px;
+  border: 1px solid var(--line); background: var(--solid-1);
+  font: 500 11px/1 var(--mono); color: var(--text-3); cursor: pointer;
+}
+.bg4-cli-toggle:hover { color: var(--text-2); border-color: var(--line-strong) }
+.bg4-cli-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+
+.bg4-cli-body {
+  display: flex; flex-direction: column; gap: 6px;
+  margin-top: 6px; padding: 8px;
+  background: var(--solid-1); border: 1px solid var(--line); border-radius: 4px;
+}
+/* The command is the point of the panel, so it is the one thing set in a
+   terminal face and given room to be selected. */
+.bg4-cli-cmd {
+  display: block; padding: 6px 8px; cursor: pointer;
+  font: 400 11px/1.5 var(--mono); color: var(--text);
+  background: var(--solid-2); border: 1px solid var(--line); border-radius: 3px;
+  word-break: break-all;
+}
+.bg4-cli-cmd:hover { border-color: var(--accent) }
+.bg4-cli-note { font: 400 10.5px/1.5 var(--sans); color: var(--text-3) }
+.bg4-cli-note b { color: var(--text-2); font-weight: 600 }
+.bg4-cli-warn {
+  display: flex; align-items: flex-start; gap: 5px;
+  font: 400 10.5px/1.45 var(--sans); color: var(--warn);
+}
+
+/* Continue is the reason the panel exists; Start is the fallback, so it is the
+   quieter of the two rather than a second primary. */
+.bg4-cli-actions { display: flex; flex-wrap: wrap; gap: 6px }
+.bg4-cli-go {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 9px; border-radius: 4px; cursor: pointer;
+  font: 600 11px/1 var(--sans);
+  background: var(--accent); color: #1b1206; border: 1px solid transparent;
+}
+.bg4-cli-go:hover { filter: brightness(1.08) }
+.bg4-cli-go.ghost {
+  background: var(--solid-2); color: var(--text-2); border-color: var(--line);
+  font-weight: 500;
+}
+.bg4-cli-go.ghost:hover { color: var(--text); border-color: var(--line-strong) }
+.bg4-cli-go:disabled { opacity: .5; cursor: progress }
+.bg4-cli-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+/* ── the run, folded ───────────────────────────────────────────────────────── */
+
+/* WHAT THE AGENT SAID, promoted. It is the only entry in the feed written for a
+   human, and it used to be a collapsed row with a JSON-width slice under it. */
+.bg4-said {
+  display: grid; grid-template-columns: 16px 1fr; gap: 8px;
+  padding: 8px 0 10px;
+}
+.bg4-said > svg, .bg4-said > i { color: var(--text-3); margin-top: 2px }
+.bg4-said p {
+  margin: 0; font: 400 12.5px/1.55 var(--sans); color: var(--text);
+}
+/* What a HUMAN said back. Same weight as the agent's prose - it is prose - but
+   marked, because "do it the other way" arriving mid-run explains everything
+   after it and reads as the agent contradicting itself otherwise. */
+.bg4-said.steer { border-left: 2px solid var(--accent); padding-left: 8px }
+.bg4-said.steer > svg, .bg4-said.steer > i { color: var(--accent) }
+
+/* ── the tool timeline ──────────────────────────────────────────────────────
+   One row per thing that happened, and the row NAMES ITS SUBJECT. This was a
+   wrap of pill chips reading Read / Grep / Grep / Read / Bash, which fits forty
+   calls in a small space and tells you nothing about any of them: the verb is
+   the half of a tool call nobody needs. Mono and dim so the agent's own
+   sentences still win the page. */
+.bg4-tl { padding: 1px 0 }
+.bg4-tl-head {
+  display: flex; align-items: baseline; gap: 7px; width: 100%; min-width: 0;
+  border: 0; background: transparent; padding: 3px 0; cursor: pointer;
+  text-align: left; color: var(--text-3); font: 400 11px/1.5 var(--mono);
+}
+.bg4-tl-head > i { align-self: center; font-size: 12px; color: var(--text-3) }
+.bg4-tl-head:disabled { cursor: default }
+.bg4-tl-head:hover:not(:disabled) .subj { color: var(--accent) }
+.bg4-tl-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+/* The verb keeps a fixed column so the subjects line up down the panel - a
+   ragged left edge on the informative half is what makes a list unscannable. */
+.bg4-tl-head .verb {
+  flex: 0 0 auto; min-width: 58px; color: var(--text-3); opacity: .75;
+}
+.bg4-tl-head .subj {
+  flex: 1 1 auto; min-width: 0; color: var(--text-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bg4-tl-head .subj.none { opacity: .45 }
+/* "the same call, four times" - the count is the only thing the fold hides. */
+.bg4-tl-head .mult {
+  flex: 0 0 auto; font-size: 10px; color: var(--text-3);
+  border: 1px solid var(--line); border-radius: 3px; padding: 0 4px;
+}
+/* THE CLOCK, PUSHED TO THE RIGHT EDGE AND QUIET. Every step has carried an
+   epoch since the log format was written and nothing ever showed it, so a feed
+   that had not moved in twenty minutes looked exactly like one mid-thought and
+   "is it stuck?" was answered by opening the .log. It sits after the subject
+   deliberately: right-aligned it forms its own column to read down, and dim
+   enough that it never competes with what the step was. */
+.bg4-at {
+  margin-left: auto; flex: 0 0 auto; font: 400 10px/1.5 var(--mono);
+  color: var(--text-3); opacity: .55; font-variant-numeric: tabular-nums;
+}
+.bg4-said .bg4-at { align-self: flex-start; padding-top: 2px }
+.bg4-tl-head .err {
+  flex: 0 0 auto; font: 500 9px var(--mono); letter-spacing: .12em;
+  text-transform: uppercase; color: var(--bad);
+  border: 1px solid var(--bad-line); border-radius: 3px; padding: 1px 5px;
+}
+/* A failure is legible from the gutter, without opening anything. */
+.bg4-tl.bad { border-left: 2px solid var(--bad-line); padding-left: 8px }
+.bg4-tl.bad .bg4-tl-head, .bg4-tl.bad .bg4-tl-head > i { color: var(--bad) }
+.bg4-tl-err {
+  margin: 1px 0 5px; padding-left: 65px;
+  font: 400 10.5px/1.5 var(--mono); color: var(--bad);
+  overflow-wrap: anywhere;
+}
+.bg4-tl.bad .bg4-tl-err { padding-left: 0 }
+/* What it was looking at, in line. A run that opened four references and
+   re-read its own render said so only in ninety-character absolute paths. */
+.bg4-tl-shots { display: flex; gap: 5px; padding: 3px 0 5px 65px; flex-wrap: wrap }
+.bg4-tl-shot {
+  padding: 0; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--solid-1); cursor: pointer; line-height: 0; overflow: hidden;
+}
+.bg4-tl-shot:hover { border-color: var(--accent) }
+.bg4-tl-shot img {
+  width: 54px; height: 54px; object-fit: cover; display: block;
+  image-rendering: pixelated;
+}
+
+/* ── what the agent made ───────────────────────────────────────────────────── */
+
+.bg4-made { margin-bottom: 14px }
+.bg4-made-strip {
+  display: flex; gap: 6px; overflow-x: auto; padding: 6px 0 2px;
+}
+.bg4-made-thumb {
+  position: relative; flex: 0 0 auto; padding: 0; cursor: pointer;
+  width: 62px; height: 62px; border-radius: 4px; overflow: hidden;
+  background: var(--solid-1); border: 1px solid var(--line);
+}
+.bg4-made-thumb:hover { border-color: var(--accent) }
+.bg4-made-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.bg4-made-thumb img { width: 100%; height: 100%; object-fit: cover; display: block }
+.bg4-made-thumb .dot {
+  position: absolute; right: 3px; bottom: 3px;
+  width: 14px; height: 14px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--solid-2); border: 1px solid var(--line); color: var(--text-3);
+}
+.bg4-made-thumb .dot.ok { background: var(--good-line); border-color: var(--good-line); color: #10240f }
+.bg4-made-thumb .dot.no { background: var(--bad-line); border-color: var(--bad-line); color: #2a0d0d }
+
+/* Mythic shell: a carved reliquary frame around the operational surface. */
+:root[data-theme="mythic"] :is(.bg4-rail,.bg4-nav,.bg4-head,.bg4-insp,.bg4-console-side) {
+  background:
+    linear-gradient(135deg,rgba(255,224,146,.035),transparent 35%),
+    linear-gradient(180deg,#170d1d 0%,#100914 100%);
+  border-color:color-mix(in srgb,var(--accent) 34%,var(--line));
+  box-shadow:inset 0 0 0 1px rgba(255,200,87,.025),var(--shadow-3);
+}
+:root[data-theme="mythic"] .bg4-brand {
+  background:radial-gradient(circle at 50% 40%,rgba(211,108,255,.18),transparent 64%);
+}
+:root[data-theme="mythic"] :is(.bg4-navitem[aria-current="true"],.bg4-nav .active,.bg4-rail .active) {
+  color:var(--text); background:linear-gradient(90deg,rgba(211,108,255,.16),rgba(255,200,87,.06));
+  box-shadow:inset 3px 0 var(--accent),inset 0 1px rgba(255,200,87,.08),0 0 18px rgba(211,108,255,.07);
+}
+:root[data-theme="mythic"] :is(.bg4-act.primary,.bg4-cli-go) {
+  background:linear-gradient(135deg,#ffe092 0%,var(--accent) 44%,#e89839 100%);
+  color:var(--accent-fg); border-color:#ffe6a8;
+  box-shadow:inset 0 1px rgba(255,255,255,.5),0 5px 18px rgba(255,157,45,.16);
+}
+:root[data-theme="mythic"] .bg4-theme-menu-item:hover {
+  background:linear-gradient(90deg,rgba(211,108,255,.13),rgba(255,200,87,.06));
+}
+@media(prefers-reduced-motion:reduce){
+  :root[data-theme="mythic"] .nc-node[data-status="running"]{animation:none}
+}
+
+/* Multiple-choice selector on a question card: one row per option, the
+   label and a one-line detail; ticks for multi-select. */
+.bg4-choices { display: flex; flex-direction: column; gap: 4px; margin-top: 8px }
+.bg4-choice { display: flex; gap: 8px; align-items: flex-start; text-align: left; width: 100%;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 8px; cursor: pointer; color: var(--text) }
+.bg4-choice:hover:not(:disabled) { border-color: var(--accent) }
+.bg4-choice.on { border-color: var(--accent); background: var(--accent-soft) }
+.bg4-choice-mark { flex: none; width: 14px; height: 14px; margin-top: 2px; border-radius: 50%;
+  border: 1.5px solid var(--text-3); display: inline-flex; align-items: center; justify-content: center;
+  font: 600 9px var(--mono); color: var(--accent) }
+.bg4-choice-mark.box { border-radius: 3px }
+.bg4-choice.on .bg4-choice-mark { border-color: var(--accent) }
+.bg4-choice-body { display: flex; flex-direction: column; min-width: 0 }
+.bg4-choice-label { font: 500 12px var(--sans) }
+.bg4-choice-label em { font: 500 10px var(--mono); color: var(--text-3); font-style: normal }
+.bg4-choice-detail { font: 400 11px/1.4 var(--sans); color: var(--text-3) }

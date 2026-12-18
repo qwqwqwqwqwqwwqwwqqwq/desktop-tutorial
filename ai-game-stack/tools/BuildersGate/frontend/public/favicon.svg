@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Builders Gate, in the brand's own colours.
+
+       The geometry is LIFTED FROM packaging/logo.svg (see BGIcon.logo in
+       icons.js, which carries the same path data). It used to be three stroked
+       polylines redrawn by hand, and it dropped the broken post entirely on the
+       reasoning that the gap turns to mush at 16px. It does not: the gap is a
+       whole pixel at 16 and the mark survives — checked by compositing the
+       rendered icon at every size against both a light and a dark tab strip.
+
+       The plate is white rather than the dashboard's ground because the mark's
+       posts are #1800ad, which all but disappears on a dark field. A favicon
+       carries its own background for exactly this reason; the tab strip is not
+       ours to theme. -->
+  <rect width="64" height="64" rx="14" fill="#fff"/>
+  <g transform="translate(32 32) scale(0.0433) translate(-759.15 -749.99)">
+    <g fill="#1800ad">
+      <path d="M225.93 150L398.12 150L398.12 1349.98L225.93 1349.98Z"/>
+      <path d="M1120.18 150L1292.38 150L1292.38 628.92L1120.18 628.92Z"/>
+      <path d="M1120.18 871.07L1292.38 871.07L1292.38 1349.98L1120.18 1349.98Z"/>
+    </g>
+    <g fill="#ff751f">
+      <path d="M621.77 507.67L694.62 434.82L989.74 729.93L916.89 802.79Z"/>
+      <path d="M916.88 659.39L989.73 732.24L694.61 1027.36L621.76 954.5Z"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,25 @@
+{
+  "initialize": {
+    "name": "sculta-mcp",
+    "version": "0.4.8-dev"
+  },
+  "tools": [
+    "eval",
+    "inspect",
+    "tx",
+    "export"
+  ],
+  "eval_call": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "OK [46.32ms] parts=1\n- part: V=72 F=144 WT=ok NM=0 B=0 g=1 vol=0.175 bbox=[-0.50,-0.50,-0.10]..[0.50,0.50,0.10] size=[1.00,1.00,0.20]\n  tags: back(2) bottom(36) front(2) left(2) right(2) side(64) top(36)\ndiff: +part (vol=0.175)"
+        }
+      ],
+      "isError": false
+    }
+  }
+}

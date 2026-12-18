@@ -1,0 +1,12 @@
+[master (root-commit) f5c888c] chore: initialize stack smoke test
+ 10 files changed, 319 insertions(+)
+ create mode 100644 .gitignore
+ create mode 100644 CLAUDE.md
+ create mode 100644 assets/processed_part.glb
+ create mode 100644 assets/processed_part.glb.import
+ create mode 100644 assets/sculta_part.glb
+ create mode 100644 assets/sculta_part.glb.import
+ create mode 100644 main.gd
+ create mode 100644 main.gd.uid
+ create mode 100644 main.tscn
+ create mode 100644 project.godot
