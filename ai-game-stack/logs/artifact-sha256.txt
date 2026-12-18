@@ -1,0 +1,5 @@
+78b5e1fb9a961308047496f472c2e2838ffe78e4db9a266197e221f2e91bb9a0  /workspace/ai-game-stack/logs/artifacts/sculta_part.glb
+c8e32477adbfbc6788f23874148a87b62b61c280902f4f919c6c6a4e08e283ca  /workspace/ai-game-stack/logs/artifacts/sculta_part.png
+430e7052d6375e5a5446eab4662aadc9c2cd1b0423872dc1074aaccf7e5eafd6  /workspace/ai-game-stack/logs/artifacts/sculta_part.svg
+9850ff51c8c4a30bc0a6697e4ce426f5eca8d2db999485bd714aae2e883c968b  /workspace/ai-game-stack/projects/stack-smoke-test/assets/processed_part.glb
+78b5e1fb9a961308047496f472c2e2838ffe78e4db9a266197e221f2e91bb9a0  /workspace/ai-game-stack/projects/stack-smoke-test/assets/sculta_part.glb

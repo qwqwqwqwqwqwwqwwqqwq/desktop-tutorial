@@ -1,0 +1,65 @@
+{
+  "initialize": {
+    "name": "builders-gate",
+    "version": "1.30.0"
+  },
+  "tools_count": 198,
+  "required_tools": {
+    "bgate_doctor": true,
+    "project_status": true,
+    "godot_check_project": true,
+    "godot_run": true
+  },
+  "doctor": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"python\": {\n    \"available\": true,\n    \"path\": \"/workspace/ai-game-stack/venv-bgate/bin/python\",\n    \"version\": \"3.12.14 (CPython)\",\n    \"min_required\": \"3.11\",\n    \"reason\": \"\"\n  },\n  \"art_key\": {\n    \"available\": false,\n    \"path\": \"\",\n    \"version\": \"\",\n    \"min_required\": \"\",\n    \"reason\": \"no art-generation key set, put one of OPENAI_API_KEY, KREA_API_KEY, KIE_API_KEY, RETRO_DIFFUSION_API_KEY, STABILITY_API_KEY, TRIPO_API_KEY, MESHY_API_KEY or RODIN_API_KEY in the project's .env (it is loaded from the project root) or the environment; local generation still works without any of them\"\n  },\n  \"local_runtimes\": {\n    \"available\": false,\n    \"path\": \"\",\n    \"version\": \"\",\n    \"min_required\": \"\",\n    \"reason\": \"no local generator is ready (3 not set up; 2 set up, not running) — hosted providers are unaffected\"\n  },\n  \"agent_cli\": {\n    \"available\": true,\n    \"path\": \"Codex CLI wired to this interpreter\",\n    \"version\": \"\",\n    \"min_required\": \"\",\n    \"reason\": \"\"\n  },\n  \"ffmpeg\": {\n    \"available\": true,\n    \"path\": \"/usr/bin/ffmpeg\",\n    \"version\": \"7.1.5-0+deb13u1\",\n    \"min_required\": \"\",\n    \"reason\": \"\"\n  },\n  \"ffprobe\": {\n    \"available\": true,\n    \"path\": \"/usr/bin/ffprobe\",\n    \"version\": \"7.1.5-0+deb13u1\",\n    \"min_required\": \"\",\n    \"reason\": \"\"\n  },\n  \"blender\": {\n    \"available\": true,\n    \"path\": \"/usr/bin/blender\",\n    \"version\": \"Blender 4.3.2\",\n    \"min_required\": \"4.2\",\n    \"reason\": \"\"\n  },\n  \"godot\": {\n    \"available\": true,\n    \"path\": \"/usr/local/bin/godot\",\n    \"version\": \"4.7.2.stable.official.ed1daf0bf\",\n    \"min_required\": \"4.0\",\n    \"reason\": \"\"\n  },\n  \"godot_web_templates\": {\n    \"available\": false,\n    \"path\": \"\",\n    \"version\": \"\",\n    \"min_required\": \"\",\n    \"reason\": \"no web export templates for Godot 4.7.2.stable.official.ed1daf0bf. Install them from the editor (Editor > Manage Export Templates > Download and Install), or drop the .tpz contents into one of: /workspace/ai-game-stack/runtime-home/.local/share/godot/export_templates, /workspace/ai-game-stack/runtime-home/.local/share/Godot/export_templates\"\n  },\n  \"node\": {\n    \"available\": true,\n    \"path\": \"/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node\",\n    \"version\": \"24.22.3\",\n    \"min_required\": \"20\",\n    \"reason\": \"(not required for a Godot project)\",\n    \"engine_disabled\": true\n  },\n  \"playwright\": {\n    \"available\": false,\n    \"path\": \"\",\n    \"version\": \"\",\n    \"min_required\": \"\",\n    \"reason\": \"the playwright package is not installed, `pip install builders-gate[web]`. (not required for a Godot project)\",\n    \"engine_disabled\": true\n  },\n  \"unity\": {\n    \"available\": false,\n    \"path\": \"\",\n    \"version\": \"\",\n    \"min_required\": \"2021\",\n    \"reason\": \"Unity editor not found. Install one through the Unity Hub, or set BGATE_UNITY to the editor executable (Editor/Unity.exe under the Hub's install root). (not required for a Godot project)\",\n    \"engine_disabled\": true\n  },\n  \"whisper\": {\n    \"available\": false,\n    \"path\": \"/workspace/ai-game-stack/venv-bgate/bin/python\",\n    \"version\": \"\",\n    \"min_required\": \"0.10\",\n    \"reason\": \"faster-whisper not installed for this interpreter — pip install faster-whisper, or set BGATE_WHISPER_PYTHON\"\n  },\n  \"imageto3d\": {\n    \"available\": false,\n    \"path\": \"\",\n    \"version\": \"\",\n    \"min_required\": \"6.0 GB VRAM\",\n    \"reason\": \"nvidia-smi not found — no NVIDIA driver on this machine, so local generation is not available. Everything else in Builders Gate is unaffected. Optional: only local image-to-3D is affected.\"\n  },\n  \"local_image\": {\n    \"available\": false,\n    \"path\": \"\",\n    \"version\": \"\",\n    \"min_required\": \"\",\n    \"reason\": \"BGATE_COMFY_T2I_WORKFLOW (text-to-image workflow, API format)\"\n  },\n  \"aseprite\": {\n    \"available\": false,\n    \"path\": \"\",\n    \"version\": \"\",\n    \"min_required\": \"1.3\",\n    \"reason\": \"Aseprite not found. Install it, put it on PATH, or set BGATE_ASEPRITE to the executable path.\"\n  },\n  \"anim_library\": {\n    \"available\": false,\n    \"path\": \"\",\n    \"version\": \"0 of 1 packs\",\n    \"min_required\": \"\",\n    \"reason\": \"not fetched: bgate animlib fetch quaternius-ual\"\n  }\n}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  "project_status": {
+    "jsonrpc": "2.0",
+    "id": 4,
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"project\": {\n    \"id\": 1,\n    \"name\": \"Stack Smoke Test\",\n    \"slug\": \"stack-smoke-test\",\n    \"pitch\": \"原创 3D 机械训练场：加载 Sculta 连接板，经 Blender 加工后在 Godot 中旋转交互。\",\n    \"engine\": \"godot\",\n    \"dimension\": \"3d\",\n    \"created_at\": \"2026-12-18 13:35:05\",\n    \"updated_at\": \"2026-12-18 13:35:22\",\n    \"focus\": \"\"\n  },\n  \"root\": \"/workspace/ai-game-stack/projects/stack-smoke-test\",\n  \"counts\": {\n    \"bible_sections\": 1,\n    \"entities\": 0,\n    \"canon_entities\": 0,\n    \"facts\": 0,\n    \"links\": 0\n  },\n  \"scratch\": false,\n  \"canon\": {\n    \"world\": \"main.tscn\",\n    \"entries\": {},\n    \"retired\": []\n  },\n  \"qa_gate\": \"qa.gate=milestones but no checkpoint is set, so items are reviewed one by one\"\n}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  "godot_check_project": {
+    "jsonrpc": "2.0",
+    "id": 5,
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"ok\": true,\n  \"exit_code\": 0,\n  \"errors\": [],\n  \"seconds\": 5.24,\n  \"output\": \"Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\\n\\n[   0% ] \\u001b[90m\\u001b[1mfirst_scan_filesystem\\u001b[22m | Started Project initialization (5 steps)\\u001b[39m\\u001b[0m\\n[   0% ] \\u001b[90m\\u001b[1mfirst_scan_filesystem\\u001b[22m | Scanning file structure...\\u001b[39m\\u001b[0m\\n[  16% ] \\u001b[90m\\u001b[1mfirst_scan_filesystem\\u001b[22m | Loading global class names...\\u001b[39m\\u001b[0m\\n[  33% ] \\u001b[90m\\u001b[1mfirst_scan_filesystem\\u001b[22m | Verifying GDExtensions...\\u001b[39m\\u001b[0m\\n[  50% ] \\u001b[90m\\u001b[1mfirst_scan_filesystem\\u001b[22m | Creating autoload scripts...\\u001b[39m\\u001b[0m\\n[  66% ] \\u001b[90m\\u001b[1mfirst_scan_filesystem\\u001b[22m | Initializing plugins...\\u001b[39m\\u001b[0m\\n[  83% ] \\u001b[90m\\u001b[1mfirst_scan_filesystem\\u001b[22m | Starting file scan...\\u001b[39m\\u001b[0m\\n\\u001b[92m[ DONE ]\\u001b[39m \\u001b[1mfirst_scan_filesystem\\u001b[22m\\n\\u001b[0m\\n[   0% ] \\u001b[90m\\u001b[1mloading_editor_layout\\u001b[22m | Started Loading editor (5 steps)\\u001b[39m\\u001b[0m\\n[   0% ] \\u001b[90m\\u001b[1mloading_editor_layout\\u001b[22m | Loading editor layout...\\u001b[39m\\u001b[0m\\n[  16% ] \\u001b[90m\\u001b[1mloading_editor_layout\\u001b[22m | Loading docks...\\u001b[39m\\u001b[0m\\n\\u001b[92m[ DONE ]\\u001b[39m \\u001b[1mloading_editor_layout\\u001b[22m\\n\\u001b[0m\\n\",\n  \"export_lint\": {\n    \"ok\": true,\n    \"scanned\": 1,\n    \"findings\": [],\n    \"blocking\": 0,\n    \"advisory\": 0\n  },\n  \"presentation\": {\n    \"ok\": true,\n    \"findings\": [],\n    \"bitmap_fonts\": {}\n  }\n}"
+        }
+      ],
+      "isError": false
+    }
+  },
+  "godot_run": {
+    "jsonrpc": "2.0",
+    "id": 6,
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"ok\": true,\n  \"stdout\": \"Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org\\n\\nBGATE_GODOT_ASSET_LOADED=true\\n\",\n  \"stderr\": \"\",\n  \"exit_code\": 0,\n  \"seconds\": 0.28,\n  \"errors\": [],\n  \"ran_as\": \"scenetree\",\n  \"engine_waited_s\": 0.0,\n  \"engine_contended\": false,\n  \"time_scale_applied\": false,\n  \"time_scale_note\": \"time_scale has no effect on an `extends SceneTree` run - no main scene and no autoloads for the injection to ride on. Write the script as `extends Node` to get it.\"\n}"
+        }
+      ],
+      "isError": false
+    }
+  }
+}

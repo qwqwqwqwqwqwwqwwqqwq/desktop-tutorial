@@ -1,0 +1,10 @@
+# Project-local reference template. The cloud guest's /home/agent/.codex is read-only,
+# so this file is used with `codex exec -c ...` for verified sessions.
+[mcp_servers.builders-gate]
+command = "/workspace/ai-game-stack/venv-bgate/bin/python"
+args = ["-m", "bgate_mcp.server"]
+env = { BGATE_HOME = "/workspace/ai-game-stack/bgate-home", BGATE_ROOT = "/workspace/ai-game-stack/projects/stack-smoke-test", HOME = "/workspace/ai-game-stack/runtime-home", XDG_CONFIG_HOME = "/workspace/ai-game-stack/runtime-home/.config", XDG_CACHE_HOME = "/workspace/ai-game-stack/runtime-home/.cache" }
+
+[mcp_servers.sculta]
+command = "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node"
+args = ["/workspace/ai-game-stack/tools/sculta/bin/sculta-mcp.mjs"]
